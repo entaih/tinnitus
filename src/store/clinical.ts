@@ -39,6 +39,8 @@ interface ClinicalState extends ClinicalData {
   /** Sprint 3 A2: snapshot of the preliminary diagnosis (results screen), preview card seen, sound trial offered/skipped. */
   saveDxSnapshot: (snap: DxSnapshot) => void;
   markPreviewSeen: () => void;
+  /** v1.1 consultation: writes safety, history, cause answers and the quick impact into today's assessment in one go. */
+  saveConsult: (rec: { redFlags: RedFlags; history?: CaseHistory; causeAnswers: Record<string, boolean>; quick: NonNullable<Assessment['quick']> }) => void;
   markSoundTry: () => void;
   upsertDiary: (e: DiaryEntry) => void;
   addThought: (t: ThoughtRecord) => void;
@@ -107,6 +109,13 @@ export const useClinical = create<ClinicalState>()(
       saveExam: (id, e) => set((s) => ({ assessments: update(s.assessments, id, (a) => ({ ...a, exam: { ...(a.exam ?? { date: new Date().toISOString() }), ...e, date: new Date().toISOString() } })) })),
       saveCauseAnswers: (id, answers) => set((s) => ({ assessments: update(s.assessments, id, (a) => ({ ...a, causeAnswers: { ...(a.causeAnswers ?? {}), ...answers } })) })),
       saveDxSnapshot: (dxSnapshot) => set((s) => ({ assessments: updateLatest(s.assessments, (a) => ({ ...a, dxSnapshot })) })),
+      saveConsult: (rec) => set((s) => {
+        const existing = s.assessments.find((a) => a.date.slice(0, 10) === today());
+        return {
+          assessments: update(s.assessments, existing ? existing.id : newId(), (a) => ({ ...a, redFlags: rec.redFlags, history: rec.history ?? a.history, causeAnswers: { ...(a.causeAnswers ?? {}), ...rec.causeAnswers }, quick: rec.quick })),
+          redFlagAcknowledgedAt: null,
+        };
+      }),
       markPreviewSeen: () => set((s) => ({ assessments: updateLatest(s.assessments, (a) => (a.previewSeenAt ? a : { ...a, previewSeenAt: new Date().toISOString() })) })),
       markSoundTry: () => set((s) => ({ assessments: updateLatest(s.assessments, (a) => (a.soundTryAt ? a : { ...a, soundTryAt: new Date().toISOString() })) })),
       upsertDiary: (e) => set((s) => ({ diary: [...s.diary.filter((d) => d.date !== e.date), e].sort((a, b) => a.date.localeCompare(b.date)) })),
@@ -179,6 +188,7 @@ export function mergedLatest(assessments: Assessment[]): Assessment | null {
     if (a.dxSnapshot) merged.dxSnapshot = a.dxSnapshot;
     if (a.previewSeenAt) merged.previewSeenAt = a.previewSeenAt;
     if (a.soundTryAt) merged.soundTryAt = a.soundTryAt;
+    if (a.quick) merged.quick = a.quick;
     for (const q of a.questionnaires) merged.questionnaires = [...merged.questionnaires.filter((x) => x.id !== q.id), q];
   }
   return merged;

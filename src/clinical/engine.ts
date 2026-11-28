@@ -99,7 +99,7 @@ export function computeTriage(a: Assessment): TriageResult {
   if (rf?.vertigo) push('triage.vertigo');
   if (rf?.suddenHearingLoss) push('triage.suddenHL');
   if (rf?.rapidWorsening) push('triage.rapidWorsening');
-  if ((thi && thi.total >= 58) || (phq && phq.total >= 20) || (gad && gad.total >= 15)) push('triage.severeDistress');
+  if ((thi && thi.total >= 58) || (phq && phq.total >= 20) || (gad && gad.total >= 15) || (!thi && a.quick?.severity === 4)) push('triage.severeDistress');
   if ((phq && phq.total >= 15 && phq.total < 20)) push('triage.mentalHealth');
   const unilateral = !!rf?.unilateralSymptoms || h?.side === 'left' || h?.side === 'right';
   if (rf?.pulsatile) {
@@ -124,6 +124,9 @@ export function computeTriage(a: Assessment): TriageResult {
   return { tier, triage, reasons };
 }
 
+/** Consultation impact (1 a little … 4 unbearable) → severity band, used only while no THI exists. */
+const QUICK_BAND: Record<1 | 2 | 3 | 4, SeverityBand> = { 1: 'mild', 2: 'moderate', 3: 'severe', 4: 'catastrophic' };
+
 export function buildProfile(a: Assessment): Profile {
   const tri = computeTriage(a);
   const thi = q(a, 'THI');
@@ -144,6 +147,8 @@ export function buildProfile(a: Assessment): Profile {
   let severityScore: number | undefined;
   let severitySource: 'THI' | 'TFI' | undefined;
   if (thi) { severityBand = thi.band; severityScore = thi.total; severitySource = 'THI'; }
+  else if (a.quick) severityBand = QUICK_BAND[a.quick.severity];
+  const quickNoThi = !thi && !!a.quick;
 
   const phenotypes: Phenotype[] = [];
   if (h) {
@@ -162,7 +167,7 @@ export function buildProfile(a: Assessment): Profile {
   if ((hq && hq.total >= 16) || thsPos || (!hq && !ths && h?.soundSensitivity)) phenotypes.push('hyperacusis');
 
   const drivers: Driver[] = [];
-  if (thi && thi.total >= 38) drivers.push('distress');
+  if ((thi && thi.total >= 38) || (quickNoThi && (a.quick!.severity >= 3 || a.quick!.mood))) drivers.push('distress');
   if (gad && gad.total >= 10) drivers.push('anxiety');
   if (phq && phq.total >= 10) drivers.push('depression');
   if ((sci && sci.total <= 16) || sci02Pos || (!sci && !sci02 && h?.sleepProblem)) drivers.push('insomnia');
@@ -185,12 +190,12 @@ export function buildProfile(a: Assessment): Profile {
   if (tri.tier === 5) add('rec.audiologyOnce', 'guideline', 'adams2026', 3);
   if (drivers.includes('hearingLoss')) add('rec.hearingAids', 'guideline', 'tunkel2014', (p != null && p >= 40) || h?.hearingDifficulty ? 1 : 2);
   if (p != null && p >= 70) add('rec.ciCandidacy', 'rct', 'adams2026', 1);
-  if (thi && thi.total >= 18) add('rec.cbt', 'guideline', 'fuller2020', highDistress ? 1 : 2);
+  if ((thi && thi.total >= 18) || (quickNoThi && a.quick!.severity >= 2)) add('rec.cbt', 'guideline', 'fuller2020', highDistress ? 1 : 2);
   if (highDistress) add('rec.clinicianCbt', 'guideline', 'nice2020', 1);
   const riPos = ps ? (ps.riPositive ?? (ps.riCategory === 'complete')) : undefined;
   if (riPos === true) add('rec.soundFirst', 'expert', 'sendesen2024', 2);
   if (riPos === false) add('rec.cbtFirst', 'expert', 'sendesen2024', 2);
-  if (!ps && thi) add('rec.soundTherapy', 'guideline', 'sereda2018', 3);
+  if (!ps && (thi || a.quick)) add('rec.soundTherapy', 'guideline', 'sereda2018', 3);
   if (phenotypes.includes('tonal') && ps?.pitchHz && ps.pitchHz <= 8000) add('rec.notched', 'expert', 'stein2016', 3);
   if (drivers.includes('insomnia')) add('rec.cbti', 'rct', 'marks2023', 2);
   if (drivers.includes('hyperacusis')) add('rec.hyperacusis', 'expert', 'formby2015', 2);
@@ -201,6 +206,7 @@ export function buildProfile(a: Assessment): Profile {
   if (osaSuspect) add('rec.osaReferral', 'expert', 'marks2023', 1);
   if (misophonia) add('rec.misophoniaInfo', 'expert', 'juris2014', 3);
   if (phenotypes.includes('acute')) add('rec.acute', 'guideline', 'cima2019', 2);
+  if (quickNoThi && a.quick!.mood && !phq) add('rec.mentalHealth', 'guideline', 'nice2020', 2);
   if (drivers.includes('anxiety') || drivers.includes('depression')) add('rec.mentalHealth', 'guideline', 'nice2020', (phq && phq.total >= 15) || (gad && gad.total >= 15) ? 1 : 2);
   add('rec.education', 'guideline', 'tunkel2014', 3);
   add('rec.avoidSupplements', 'guideline', 'tunkel2014', 3);

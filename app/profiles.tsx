@@ -26,7 +26,7 @@ export default function ProfilesScreen() {
     setBusy(true);
     try {
       const id = await createAndActivateProfile(name);
-      if (id) { setName(''); router.replace('/assess/triage?journey=1'); }
+      if (id) { setName(''); router.replace('/consult'); }
     } finally { setBusy(false); }
   };
 

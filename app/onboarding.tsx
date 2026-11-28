@@ -14,7 +14,7 @@ import { useSettings } from '@/store/settings';
 /**
  * Single-screen onboarding: a calm illustration, one headline, three one-line points, one short consent checkbox with
  * the KVKK and terms links, a compact language switch and "Başla",
- * which goes straight to the safety screen of the guided journey (`/assess/triage?journey=1`) — never via Home.
+ * which goes straight to the Tinnitus Doktoru consultation (`/consult`, v1.1) — never via Home.
  * No name field (Settings has it), no setup page: the headphone hint lives on the first sound/test screen and the
  * notification permission is asked once on the first completed session (SessionComplete → ReminderPromptCard).
  */
@@ -27,7 +27,7 @@ export default function Onboarding() {
 
   const start = () => {
     completeOnboarding('');
-    router.replace('/assess/triage?journey=1');
+    router.replace('/consult');
   };
 
   const point = (Icon: React.ComponentType<{ size?: number; color?: string }>, key: string) => (

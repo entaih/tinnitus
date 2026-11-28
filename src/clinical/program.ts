@@ -30,6 +30,8 @@ export interface ProgramPrefs {
   sciDone?: boolean;
   /** full HQ-14 already taken (otherwise scheduled in week 2 when the THS-C screen was positive) */
   hqDone?: boolean;
+  /** v1.1 consultation: frequency-tuned (notched) sound from week 1 once the pitch is matched (default: from week 3). */
+  tunedFromStart?: boolean;
 }
 
 export type Dose = 'full' | 'light';
@@ -347,7 +349,7 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
         if (!firstDay) background.push(task('hyper.exposure', { minutes: hyperExposureMinutes(w) }));
       } else if (soundEnrichmentOn) {
         const target = prefs.riPositive ? 120 : 60;
-        if (w <= 8 || day % 2 === 0) background.push(task(notchedExperimental && w >= 3 ? 'sound.notched' : 'sound.enrichment', { minutes: w > 8 ? 30 : target }));
+        if (w <= 8 || day % 2 === 0) background.push(task(notchedExperimental && (w >= 3 || prefs.tunedFromStart) ? 'sound.notched' : 'sound.enrichment', { minutes: w > 8 ? 30 : target }));
       }
       // 7. Sleep sound add-on (the sleep diary is folded into the check-in since sprint 2); then the extras.
       if (cbtiActive && w >= 2) background.unshift(task('sleep.sound'));

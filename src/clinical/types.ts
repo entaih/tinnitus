@@ -137,6 +137,11 @@ export interface Assessment {
   previewSeenAt?: string;
   /** When the optional "Sesi dene" step was offered or skipped in the guided journey (the step never blocks the journey). */
   soundTryAt?: string;
+  /**
+   * v1.1 "Tinnitus Doktoru" consultation: impact 1–4 (a little … unbearable) and a one-item mood screen. Stands in for the
+   * THI severity band until the THI is taken (the THI always wins when present).
+   */
+  quick?: { date: string; severity: 1 | 2 | 3 | 4; mood: boolean };
 }
 
 export type Triage = 'urgent' | 'audiology' | 'selfcare';

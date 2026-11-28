@@ -35,7 +35,10 @@ export default function PitchScreen() {
   useKeepAwake();
   const t = useT();
   /** `?from=dx`: opened from the diagnosis card; the result returns to the results screen (no chaining). */
-  const fromDx = useLocalSearchParams<{ from?: string }>().from === 'dx';
+  const from = useLocalSearchParams<{ from?: string }>().from;
+  const fromDx = from === 'dx';
+  /** `?from=consult` (v1.1): opened from the Tinnitus Doktoru report; the result returns to the report, which tunes the sound to it. */
+  const fromConsult = from === 'consult';
   const { colors, space, radius } = useTheme();
   const maxVolume = useSettings((s) => s.maxVolume);
   const savePsycho = useClinical((s) => s.savePsycho);
@@ -307,7 +310,7 @@ export default function PitchScreen() {
             <Text variant="caption" tone="secondary" style={{ flex: 1 }}>{t('psy.pitch.evidence')}</Text>
           </View>
           {/* Opened from the diagnosis card (?from=dx): back to the results with the "kesinlik arttı" banner instead of chaining the loudness match. */}
-          <Button title={fromDx ? t('dx.backToResults') : saved ? t('psy.pitch.continueLoudness') : t('psy.saveContinue')} onPress={() => { save(); router.replace(fromDx ? DX_RETURN_ROUTE : `/assess/loudness?hz=${Math.round(finalHz)}`); }} />
+          <Button title={fromConsult ? t('consult.backToDoctor') : fromDx ? t('dx.backToResults') : saved ? t('psy.pitch.continueLoudness') : t('psy.saveContinue')} onPress={() => { save(); router.replace(fromConsult ? '/consult?report=1&pitched=1' : fromDx ? DX_RETURN_ROUTE : `/assess/loudness?hz=${Math.round(finalHz)}`); }} />
           <Button variant="secondary" title={t('common.save')} disabled={saved} onPress={save} />
           <Button variant="ghost" title={t('psy.redo')} onPress={restart} />
           <Disclaimer />

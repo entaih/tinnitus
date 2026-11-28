@@ -141,3 +141,14 @@ Sprint 2 adayları ve KPI'lar: `docs/reviews/pm-sprint1.md` §4.
 - ✅ SEO açılış sayfası (`docs/site/`), yayımlanabilir gizlilik sayfası.
 - ✅ 30 sn Reels tanıtım videosu (`docs/marketing/`), yeniden üretim betiği.
 - ⏭ Sahibin yapacakları: `docs/RELEASE.md` §2–6 (paket kimliği kararı, destek e-postası, resmi logo, hesaplar, EAS derleme ve gönderim, mağaza formları).
+
+## 15. Sürüm 1.1 — "Tinnitus Doktoru" (Kasım 2026, sahip geri bildirimi)
+
+Sahip, 1.0'ı TestFlight'ta denedikten sonra şunu söyledi: çok soru soruluyor ama kişisel bir tedavi verilmiyor; az soruyla neden tahmin edilmeli ve tedavinin ne olduğu doğrudan söylenmeli; ses terapisiyle çözülecek bir durumsa çınlama frekansı bulunup ona göre rehabilitasyon yapılmalı; uygulama bir doktorla konuşuyormuş gibi hissettirmeli ve adı "Tinnitus Doktoru" olmalı.
+
+- **Görüşme (`app/consult.tsx`, `src/clinical/consult.ts`):** sohbet biçiminde 7 soru (güvenlik, taraf, süre, ses tipi, neden ipuçları, etki 1–4, tek maddelik ruh hâli). Acil bir cevapta görüşme o anda durur ve hekime yönlendirir. Cevaplar mevcut veri modeline yazılır (RedFlags, CaseHistory, causeAnswers, yeni `Assessment.quick`); tanı ve program motoru değişmeden çalışır.
+- **Rapor:** en olası neden, tahmin gücü, kim ve ne zaman doğrulamalı, ardından sıralı tedavi adımları: nedene yönelik tedavi, ses terapisi, ek modüller (işitme, somatik, uyku, ruh hâli), BDT.
+- **Frekansa ayarlı ses terapisi:** ince çınlama ya da cızırtıda önce frekans testi yapılır (`/assess/pitch?from=consult`, test bitince rapora döner). Frekans ≤ 8 kHz ve güven düşük değilse çentikli ses kullanılır, programda 1. haftadan başlar (`ProgramPrefs.tunedFromStart`). Hiperakuzide kademeli pembe gürültü, zonklayan ya da tıkırtılı seste örtücü ses verilir.
+- **Etki puanı:** THI yokken `quick.severity` şiddet bandının yerini tutar. "Dayanılmaz" cevabı 2 haftalık sevk satırını açar. THI alındığında her zaman THI esas alınır.
+- **Giriş:** karşılama ekranı doğrudan görüşmeye gider; Ana sayfa ve Testler sekmesindeki ana kart "Tinnitus Doktoru" kartıdır; programdan sonra Ana sayfada "Doktor raporum" satırı bulunur. Ana ekran adı "Tinnitus Doktoru" (EN: "Tinnitus Doctor"), sürüm 1.1.0.
+- Uzun değerlendirme (THI, ölçümler) Testler sekmesinde isteğe bağlı olarak kalır ve tahmini güçlendirir.

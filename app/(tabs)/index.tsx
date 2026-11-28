@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowRight, AudioWaveform, CalendarCheck, MoonStar, CheckCircle2, Share2, Trophy } from 'lucide-react-native';
+import { ArrowRight, AudioWaveform, CalendarCheck, MoonStar, CheckCircle2, Share2, Stethoscope, Trophy } from 'lucide-react-native';
 import { Banner, Button, Card, Screen, Text } from '@/components';
 import { BackgroundSoundRow, primaryBackground, JourneyCard, TabHeader, WeeklyGoalRing, activeMinutes, activeTasks, backgroundTasks, coreTask, isBackground, isMaintenance, maintenanceWeek, openTask, planForToday, programFinished, refresherActive, structuredWeeks, taskIcon, taskMeta, taskTitle, totalActiveDays, weekActiveDays, weeklyGoalOf } from '@/components/home';
 import { useTheme } from '@/theme';
@@ -210,6 +210,19 @@ export default function HomeScreen() {
       {program && pos && weekDone != null && !finished ? (
         <Card title={t('home.weekly')} right={<Pressable accessibilityRole="button" onPress={() => router.push('/week-review')} style={{ minHeight: 44, justifyContent: 'center' }}><Text variant="caption" tone="primary">{t('week.open')}</Text></Pressable>}>
           <WeeklyGoalRing done={weekDone} goal={goal} />
+        </Card>
+      ) : null}
+
+      {program ? (
+        <Card onPress={() => router.push('/consult?report=1')} accessibilityLabel={t('consult.home.row')}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+            <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Stethoscope size={22} color={colors.primary} /></View>
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">{t('consult.home.row')}</Text>
+              <Text variant="caption" tone="secondary">{t('consult.home.rowSub')}</Text>
+            </View>
+            <ArrowRight size={18} color={colors.textMuted} />
+          </View>
         </Card>
       ) : null}
 
