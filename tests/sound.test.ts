@@ -28,7 +28,7 @@ test('enrichment preset: tuned → pink bed + narrow band centred on the pitch; 
   const band = tuned.layers[1].spec;
   assert.equal(band.kind, 'narrowband');
   if (band.kind === 'narrowband') { assert.equal(band.centerHz, 4000); assert.equal(band.octaves, 0.5); }
-  assert.equal(tuned.layers[1].level, 0.35);
+  assert.equal(tuned.layers[1].level, 0.15);
   assert.equal(tuned.volume, 0.4);
   const plain = resolveNamedPreset('enrichment', { mixingPoint: 0.4 })!;
   assert.deepEqual(plain.layers.map((l) => l.id), ['noise.pink']);

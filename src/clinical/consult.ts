@@ -22,7 +22,8 @@ export type ConsultStepId = 'safety' | 'side' | 'onset' | 'sound' | 'ear' | 'bod
 export interface ConsultStep { id: ConsultStepId; multi: boolean; options: string[]; /** multi-select option that answers "none of these" in one tap */ none?: string }
 
 /** Round 1 (ENT): pulsatile moved here from the sound question (a pulsing roar was answered as "roaring"); self-harm moved to the mood question. */
-export const SAFETY_OPTIONS = ['suddenHL', 'vertigo', 'neuro', 'pulsatile', 'otorrhoea', 'trauma'] as const;
+/** Round 2 (ENT): ear discharge split into a recent infection and a chronic/foul discharge (different clinician and deadline). */
+export const SAFETY_OPTIONS = ['suddenHL', 'vertigo', 'neuro', 'pulsatile', 'earInfection', 'chronicDischarge', 'trauma'] as const;
 /** Ear clues (round 1: hearing-aid use, blocked after a cold/flight and autophony replace "tested before" and "stress"). */
 export const EAR_OPTIONS = ['hearing', 'hearingAid', 'fullness', 'blockedAfterCold', 'autophony', 'noise'] as const;
 /** Body clues (round 1: jaw and neck asked apart; sound sensitivity only when it makes the user avoid places or plug the ears). */
@@ -85,8 +86,11 @@ export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRec
     pulsatile,
     vertigo: has(a, 'safety', 'vertigo'),
     neuroSigns: has(a, 'safety', 'neuro'),
-    otorrhoeaOrPain: has(a, 'safety', 'otorrhoea'),
+    otorrhoeaOrPain: has(a, 'safety', 'earInfection') || has(a, 'safety', 'chronicDischarge'),
     headTrauma: has(a, 'safety', 'trauma'),
+    ...(has(a, 'safety', 'earInfection') ? { earInfection: true } : {}),
+    ...(has(a, 'safety', 'chronicDischarge') ? { chronicDischarge: true } : {}),
+    ...(has(a, 'safety', 'trauma') && onsetRaw === 'lt1m' ? { recentTrauma: true } : {}),
     selfHarm: moodRaw === 'selfHarm',
     ...(pulsatile && unilateral && onset === 'lt3m' ? { pulsatileNewUnilateral: true } : {}),
     ...(b('vertigoAttacks') && (e('fullness') || e('hearing')) ? { menierePattern: true } : {}),
@@ -95,7 +99,8 @@ export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRec
     side, onset, pattern: pulsatile ? 'pulsatile' : 'constant', character,
     noiseExposure: e('noise'), hearingDifficulty: e('hearing') || e('hearingAid'), soundSensitivity: b('soundAvoid'),
     somaticModulation: b('jawMoves'), neckOrJawPain: b('jawPain') || b('neckPain'), ototoxicMeds: b('meds'), earFullness: e('fullness'),
-    sleepProblem: b('sleep'), stressWorsens: false, priorAudiometry: e('hearingAid'), hearingAidUser: e('hearingAid'),
+    // Round 2 (ENT): "tested before" is not asked — unknown (undefined), not "never tested", unless they wear an aid.
+    sleepProblem: b('sleep'), stressWorsens: false, ...(e('hearingAid') ? { priorAudiometry: true } : {}), hearingAidUser: e('hearingAid'),
   };
   // Every key the consultation decides is written (true or false) so a newer consultation overrides an older answer.
   const causeAnswers: Record<string, boolean> = {
@@ -171,7 +176,8 @@ export interface ConsultPlan {
 }
 
 const DOCTOR_WHEN: Record<string, string> = { now: 'consult.when.now', h24: 'consult.when.h24', w2: 'consult.when.w2', routine: 'consult.when.routine' };
-const HARD_BLOCK = ['triage.selfHarm', 'triage.neuro', 'triage.vertigo', 'triage.suddenHL', 'triage.possibleSSNHL'];
+/** Reasons that close in-app treatment until a clinician has seen the user (shared with the results/programme gate). */
+export const HARD_BLOCK = ['triage.selfHarm', 'triage.neuro', 'triage.vertigo', 'triage.suddenHL', 'triage.possibleSSNHL', 'triage.recentTrauma'];
 /** Causes whose own treatment text already sends the user to a hearing test (no separate hearing item). */
 const HEARING_IN_CAUSE: CauseId[] = ['noiseCochlear', 'presbycusis', 'otosclerosis', 'retrocochlear', 'ssnhl'];
 
@@ -180,7 +186,8 @@ export function consultPlan(a: Assessment): ConsultPlan {
   const profile = buildProfile(a);
   const dx = diagnose(a);
   const tri = computeTriage(a);
-  const causeId = (dx.primary?.id ?? 'central') as CauseId;
+  // Round 2 (ENT): a pulsatile tinnitus is always discussed as vascular until imaging says otherwise.
+  const causeId = (a.redFlags?.pulsatile ? 'vascular' : dx.primary?.id ?? 'central') as CauseId;
   const ref = topReferral(tri.reasons);
   const blocked = tri.tier <= 1 || tri.reasons.some((r) => HARD_BLOCK.includes(r));
   const sound = soundRx(a, profile);
@@ -196,12 +203,18 @@ export function consultPlan(a: Assessment): ConsultPlan {
   const ssnhl = tri.reasons.includes('triage.suddenHL') || tri.reasons.includes('triage.possibleSSNHL');
   // Round 1 (ENT): the time window of a sudden hearing loss is the one message that must reach a blocked user.
   if (blocked) {
+    // Round 2 (ENT): an emergency stop says exactly what to do now.
+    if (tri.reasons.includes('triage.neuro')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.neuro' });
+    else if (tri.reasons.includes('triage.vertigo')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.vertigo' });
     if (ssnhl) items.push({ titleKey: 'consult.rx.cause.title', bodyKey: 'consult.rx.cause.ssnhl' });
     return { dx, profile, causeId: ssnhl ? 'ssnhl' : causeId, certainty, referral: ref, blocked, sound, items };
   }
 
-  // 2. Cause-specific treatment.
-  items.push({ titleKey: 'consult.rx.cause.title', bodyKey: `consult.rx.cause.${causeId}` });
+  // 2. Cause-specific treatment. Round 2 (ENT): the reassuring "central" text only when nothing is still to be excluded.
+  const causeBody = causeId !== 'central' ? `consult.rx.cause.${causeId}`
+    : dx.differentials.length || tri.tier <= 3 ? 'consult.rx.cause.centralCheck'
+      : d.includes('hearingLoss') ? 'consult.rx.cause.centralHearing' : 'consult.rx.cause.central';
+  items.push({ titleKey: 'consult.rx.cause.title', bodyKey: causeBody });
   // 3. Hearing first when hearing is down (hearing aids are the guideline treatment, before any sound therapy).
   const hearingItem: RxItem = { titleKey: 'consult.rx.hearing.title', bodyKey: a.history?.hearingAidUser ? 'consult.rx.hearing.aid' : 'consult.rx.hearing.body', action: 'hearing', minutes: 4 };
   const oneSided = a.history?.side === 'left' || a.history?.side === 'right';
@@ -214,7 +227,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
   } else if (sound.preset === 'notched') {
     items.push({ titleKey: 'consult.rx.notched.title', bodyKey: 'consult.rx.notched.body', params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });
   } else if (sound.preset === 'hyperacusis') {
-    items.push({ titleKey: 'consult.rx.hyper.title', bodyKey: 'consult.rx.hyper.body', action: 'sound', minutes: 120 });
+    items.push({ titleKey: 'consult.rx.hyper.title', bodyKey: 'consult.rx.hyper.body', action: 'sound', minutes: 60 });
   } else if (sound.preset === 'enrichment') {
     const body = sound.whyKey === 'consult.sound.why.aid' ? 'consult.rx.enrichment.aid'
       : sound.whyKey === 'consult.sound.why.tooHigh' ? 'consult.rx.enrichment.tooHigh'

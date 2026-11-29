@@ -19,6 +19,7 @@ import { describeSpec, type SoundSpec } from '@/audio/sounds';
 import { PRESETS, presetById, resolveNamedPreset, resolveSpec, type NamedPreset } from '@/audio/presets';
 import { useMixingPoint, useOnceFlag } from '@/audio/mixingPoint';
 import { hyperacusisCeilingDb } from '@/audio/examTests';
+import { notchedPresetEligible } from '@/audio/psychoacoustics';
 import { dbToGain } from '@/audio/dsp';
 import { HYPER_COMFORT_START_DB, NIGHT_SLEEP_TIMER_MINUTES, TRIAL_DETAIL, TRIAL_SECONDS, TUNE_BAND_LEVEL, comfortGain, hyperNudgeIntervalWeeks, hyperStartDb, resolveTargetMinutes, shouldNudgeComfort, sleepTimerFor, stepComfortDb, trialFinished, tuneFor } from '@/audio/tuning';
 
@@ -119,14 +120,17 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
   const loadPreset = (opts: { tuneHz?: number } = { tuneHz }): Promise<boolean> => {
     if (!presetName) return Promise.resolve(false);
     const resolved = resolveNamedPreset(presetName, {
-      pitchHz, octaves, customSpec, customId: params.id, mixingPoint: mp.value,
+      // Round 2 (audiologist): the notch follows the plan (program.notchHz), not the latest — possibly low-confidence — re-match.
+      pitchHz: presetName === 'notched' ? (program?.notchHz ?? (notchedPresetEligible(pitchHz, assessment?.psycho?.pitchConfidence) ? pitchHz : undefined)) : pitchHz,
+      octaves, customSpec, customId: params.id, mixingPoint: mp.value,
       tuneHz: opts.tuneHz, tuneLevel: TUNE_BAND_LEVEL, hyperVolume: hyperStartRef.current,
     });
     if (!resolved) { setMissingPitch(presetName === 'notched' || presetName === 'ri'); return Promise.resolve(false); }
     setMissingPitch(false);
     setLoading(true);
     // Night timer (Sprint 3 C3): the sleep preset opened inside the quiet hours starts with a 45-minute timer. The trial has no timer; it stops itself at 60 s.
-    const timer = trial ? null : presetName === 'hyperacusis' && target != null ? target : sleepTimerFor(presetName, new Date().getHours(), nightStart, nightEnd, resolved.timerMinutes);
+    // Round 2 (audiologist): the hyperacusis sound runs for hours in the background — never stopped at the daily target.
+    const timer = trial || presetName === 'hyperacusis' ? null : sleepTimerFor(presetName, new Date().getHours(), nightStart, nightEnd, resolved.timerMinutes);
     return mixer.load(resolved.layers, Math.min(resolved.volume, maxVolume), timer, resolved.titleKey, resolved.presetId ?? null)
       .then(() => true)
       .catch((e) => { console.warn('player load failed', e); return false; })

@@ -45,6 +45,8 @@ export default function HearingScreen() {
   const params = useLocalSearchParams<{ ok?: string; hp?: string; from?: string }>();
   /** `?from=dx`: opened from the diagnosis card; the result returns to the results screen (no chaining into the pitch match). */
   const fromDx = params.from === 'dx';
+  /** Round 2 (audiologist): opened from the doctor's report → back to the report, which re-plans with the result. */
+  const fromConsult = params.from === 'consult';
   const ambientOk = params.ok === '1';
   const headphonesVerified = params.hp === '1';
   const maxVolume = useSettings((s) => s.maxVolume);
@@ -211,7 +213,7 @@ export default function HearingScreen() {
             <Button title={t('common.continue')} onPress={() => setPhase('mode')} />
           ) : (
             <>
-              <Button title={t('psy.hp.title')} onPress={() => router.replace(`/assess/headphone-check?next=${encodeURIComponent(fromDx ? '/assess/hearing?from=dx' : '/assess/hearing')}`)} />
+              <Button title={t('psy.hp.title')} onPress={() => router.replace(`/assess/headphone-check?next=${encodeURIComponent(fromDx ? '/assess/hearing?from=dx' : fromConsult ? '/assess/hearing?from=consult' : '/assess/hearing')}`)} />
               <Button variant="ghost" title={t('psy.hear.skipCheck')} onPress={() => setPhase('mode')} />
             </>
           )}
@@ -313,7 +315,7 @@ export default function HearingScreen() {
           ))}
           <Text variant="bodySmall" tone="secondary">{t('psy.hear.notchRule')}</Text>
           <Disclaimer textKey="psy.hear.disclaimer" />
-          <Button title={fromDx ? t('dx.backToResults') : saved ? t('psy.hear.continuePitch') : t('psy.saveContinue')} onPress={() => { save(); router.replace(fromDx ? DX_RETURN_ROUTE : '/assess/pitch'); }} />
+          <Button title={fromConsult ? t('consult.backToDoctor') : fromDx ? t('dx.backToResults') : saved ? t('psy.hear.continuePitch') : t('psy.saveContinue')} onPress={() => { save(); router.replace(fromConsult ? '/consult?report=1' : fromDx ? DX_RETURN_ROUTE : '/assess/pitch'); }} />
           <Button variant="secondary" title={t('psy.hear.backHub')} onPress={() => { save(); router.back(); }} />
           <Button variant="ghost" title={t('psy.hear.redo')} onPress={redo} />
           <Disclaimer />

@@ -102,7 +102,7 @@ function runThreshold(opts: typeof HEARING_SEARCH, trueDb: number) {
 }
 
 test('hearing threshold search: 5 up / 10 down, two confirmations, ≤ ~10 presentations', () => {
-  for (const trueDb of [-50, -37, -25, -5]) {
+  for (const trueDb of [-50, -37, -25, -12]) { // round 2: ceiling −10 dBFS
     const { s, levels } = runThreshold(HEARING_SEARCH, trueDb);
     assert.ok(s.done && !s.notHeard);
     // threshold quantised upwards to the 5 dB grid

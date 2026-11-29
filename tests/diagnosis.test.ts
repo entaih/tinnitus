@@ -89,13 +89,14 @@ test('A2-3 SSNHL with high certainty: best path keeps the 24-hour ENT line, trea
 });
 
 test('A2-4 at most three actions, shortest first, each measurement only once', () => {
-  const a = base({ history: { ...hist, side: 'left', somaticModulation: true } });
+  // Round 2 (ENT): one-sided no longer supports a neck cause — neck pain does.
+  const a = base({ history: { ...hist, side: 'left', somaticModulation: true, neckOrJawPain: true } });
   const d = diagnose(a);
   assert.equal(d.primary?.id, 'somaticCervical');
   const actions = diagnosisActions(d, a);
   assert.equal(actions.length, 3);
-  assert.deepEqual(actions.map((x) => x.route), ['/assess/causes', '/assess/pitch', '/assess/hearing']);
-  assert.deepEqual(actions.map((x) => x.minutes), [2, 6, 6]);
+  assert.deepEqual(actions.map((x) => x.route), ['/assess/pitch', '/assess/hearing', '/assess/exam']);
+  assert.deepEqual(actions.map((x) => x.minutes), [6, 6, 8]);
   assert.equal(new Set(actions.map((x) => x.route)).size, 3);
   // Exam action when the somatic manoeuvre test is the missing criterion.
   const b = base({ questionnaires: [thi, { id: 'RASST', date: '', answers: [1, 1, 0, 0], total: 2 }], history: { ...hist, character: 'hissing' }, hearing: screen(false), psycho: { date: '', pitchHz: 4000 }, causeAnswers: { highBp: false } });

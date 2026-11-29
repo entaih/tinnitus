@@ -1,7 +1,5 @@
 import type { Profile } from '@/clinical/types';
-
-/** Reasons that close programme creation entirely until a clinician has seen the user. */
-const HARD_BLOCK = ['triage.selfHarm', 'triage.neuro', 'triage.vertigo', 'triage.suddenHL'];
+import { HARD_BLOCK } from '@/clinical/consult';
 /** Reasons that require an explicit "I have booked my doctor appointment" acknowledgement first. */
 const NEEDS_ACK = ['triage.pulsatile', 'triage.pulsatileUrgent'];
 

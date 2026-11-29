@@ -103,7 +103,7 @@ export function resolveNamedPreset(name: NamedPreset, ctx: NamedPresetContext): 
     case 'enrichment': {
       const layers: PresetLayer[] = [{ id: 'noise.pink', spec: { kind: 'noise', color: 'pink' }, level: 1 }];
       if (ctx.tuneHz && ctx.tuneHz > 0) {
-        layers.push({ id: 'narrowband.pitch', spec: { kind: 'narrowband', color: 'white', centerHz: Math.round(ctx.tuneHz), octaves: 0.5 }, level: ctx.tuneLevel ?? 0.35 });
+        layers.push({ id: 'narrowband.pitch', spec: { kind: 'narrowband', color: 'white', centerHz: Math.round(ctx.tuneHz), octaves: 0.5 }, level: ctx.tuneLevel ?? 0.15 });
       }
       return { layers, volume: ctx.mixingPoint ?? 0.5, timerMinutes: null, titleKey: 'player.preset.enrichment', presetId: 'noise.pink' };
     }
@@ -113,10 +113,10 @@ export function resolveNamedPreset(name: NamedPreset, ctx: NamedPresetContext): 
           { id: 'noise.brown', spec: { kind: 'noise', color: 'brown' }, level: 1 },
           { id: 'nature.ocean', spec: { kind: 'nature', preset: 'ocean' }, level: 0.45 },
         ],
-        volume: 0.4, timerMinutes: 90, titleKey: 'player.preset.sleep', presetId: 'noise.brown',
+        volume: Math.min(0.4, ctx.mixingPoint ?? 0.4), timerMinutes: 90, titleKey: 'player.preset.sleep', presetId: 'noise.brown',
       };
     case 'hyperacusis':
-      return { layers: [{ id: 'noise.pink', spec: { kind: 'noise', color: 'pink' }, level: 1 }], volume: ctx.hyperVolume ?? 0.25, timerMinutes: 30, titleKey: 'player.preset.hyperacusis', presetId: 'noise.pink' };
+      return { layers: [{ id: 'noise.pink', spec: { kind: 'noise', color: 'pink' }, level: 1 }], volume: ctx.hyperVolume ?? 0.25, timerMinutes: null, titleKey: 'player.preset.hyperacusis', presetId: 'noise.pink' };
     case 'notched': {
       if (!ctx.pitchHz) return null;
       const spec: SoundSpec = { kind: 'notched', color: 'pink', centerHz: Math.round(ctx.pitchHz), octaves: ctx.octaves ?? 1 };
@@ -125,7 +125,7 @@ export function resolveNamedPreset(name: NamedPreset, ctx: NamedPresetContext): 
     case 'ri': {
       if (!ctx.pitchHz) return null;
       const spec: SoundSpec = { kind: 'narrowband', color: 'white', centerHz: Math.round(ctx.pitchHz), octaves: 0.5 };
-      return { layers: [{ id: 'narrowband.pitch', spec, level: 1 }], volume: 0.5, timerMinutes: null, titleKey: 'player.preset.ri', presetId: 'narrowband.pitch' };
+      return { layers: [{ id: 'narrowband.pitch', spec, level: 1 }], volume: ctx.mixingPoint ?? 0.2, timerMinutes: 1, titleKey: 'player.preset.ri', presetId: 'narrowband.pitch' };
     }
     case 'custom': {
       if (!ctx.customSpec) return null;

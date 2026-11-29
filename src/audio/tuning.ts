@@ -13,7 +13,8 @@ import { dbToGain, gainToDb } from './dsp';
 /** Upper limit for centring the narrow-band component on the pitch match (the DSP band and the evidence stop at 8 kHz). */
 export const TUNE_MAX_HZ = 8000;
 /** Mix level of the pitch-centred narrow-band layer under the pink-noise bed (0..1, relative to master). */
-export const TUNE_BAND_LEVEL = 0.35;
+/** Round 2 (audiologist): 0.35 added ≈ +6 dB right at the tinnitus pitch (masking); 0.15 keeps it a light layer. */
+export const TUNE_BAND_LEVEL = 0.15;
 
 export type TuneReason = 'ok' | 'noPitch' | 'tooHigh' | 'lowConfidence' | 'override';
 export interface TuneDecision {

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -32,6 +32,7 @@ export default function ConsultScreen() {
   const t = useT();
   const { colors, space, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const winHeight = useWindowDimensions().height;
   const params = useLocalSearchParams<{ report?: string; pitched?: string }>();
   const assessments = useClinical((s) => s.assessments);
   const program = useClinical((s) => s.program);
@@ -99,7 +100,7 @@ export default function ConsultScreen() {
     if (item.action === 'pitch') router.push(PITCH_ROUTE);
     else if (item.action === 'sound' && plan.sound.preset) router.push(`/sound/player?preset=${plan.sound.preset}`);
     else if (item.action === 'crisis') router.push('/crisis');
-    else if (item.action === 'hearing') router.push('/assess/hearing');
+    else if (item.action === 'hearing') router.push('/assess/hearing?from=consult');
     else if (item.action === 'mood') router.push('/assess/mood');
   };
 
@@ -117,7 +118,8 @@ export default function ConsultScreen() {
 
   const interviewFooter = current && !typing ? (
     <View style={{ gap: space[2] }}>
-      <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: space[2] }} keyboardShouldPersistTaps="handled">
+      {current.multi ? <Text variant="bodySmall" tone="secondary" center>{t('consult.multiHint')}</Text> : null}
+      <ScrollView style={{ maxHeight: Math.round(winHeight * 0.55) }} contentContainerStyle={{ gap: space[2] }} keyboardShouldPersistTaps="handled">
         {current.none && !pending.length ? (
           <Pressable key="none" accessibilityRole="button" accessibilityLabel={t(`consult.${current.id}.none`)} onPress={() => answer(current, [current.none!])}
             style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderRadius: radius.md, backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 })}>
@@ -129,7 +131,7 @@ export default function ConsultScreen() {
       </ScrollView>
       {current.multi && pending.length ? <Button title={t('consult.continue')} disabled={!pending.length} icon={<ArrowRight size={18} color={pending.length ? colors.onPrimary : colors.textMuted} />} onPress={() => answer(current, pending)} /> : null}
       {answered.length ? (
-        <Pressable accessibilityRole="button" onPress={undo} style={{ minHeight: 40, flexDirection: 'row', gap: space[1], alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" onPress={undo} style={{ minHeight: 48, flexDirection: 'row', gap: space[1], alignItems: 'center', justifyContent: 'center' }}>
           <Undo2 size={16} color={colors.primary} /><Text variant="bodySmall" tone="primary">{t('consult.undo')}</Text>
         </Pressable>
       ) : null}
@@ -172,7 +174,7 @@ export default function ConsultScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ title: t('consult.title') }} />
-      <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} contentContainerStyle={{ padding: space[4], gap: space[3] }}>
+      <ScrollView ref={scroll} onContentSizeChange={mode === 'interview' ? () => scroll.current?.scrollToEnd({ animated: true }) : undefined} contentContainerStyle={{ padding: space[4], gap: space[3] }}>
         <Text variant="caption" tone="muted" center>{t('consult.subtitle')}</Text>
         {mode === 'interview' ? (
           <>
@@ -258,13 +260,13 @@ function RxCard({ item, n, t, danger, actionLabel, onAction }: { item: RxItem; n
       {open && rest ? <Text variant="bodySmall" tone="secondary">{rest}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[4] }}>
         {actionLabel ? (
-          <Pressable accessibilityRole="button" onPress={onAction} style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[1], opacity: pressed ? 0.7 : 1 })}>
+          <Pressable accessibilityRole="button" onPress={onAction} style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space[1], opacity: pressed ? 0.7 : 1 })}>
             <Text variant="bodySmall" tone="primary" style={{ fontWeight: '600' }}>{actionLabel}</Text>
             <ArrowRight size={16} color={colors.primary} />
           </Pressable>
         ) : null}
         {rest ? (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={{ minHeight: 48, justifyContent: 'center' }}>
             <Text variant="bodySmall" tone="secondary" style={{ textDecorationLine: 'underline' }}>{t(open ? 'consult.less' : 'consult.more')}</Text>
           </Pressable>
         ) : null}

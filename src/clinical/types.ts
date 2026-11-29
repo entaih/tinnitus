@@ -20,6 +20,12 @@ export interface RedFlags {
   newOtotoxicDrug?: boolean;    // new potentially ototoxic medicine in the last 3 months (A12)
   pulsatileHeadacheVisual?: boolean; // pulsatile + headache / transient visual obscurations (IIH clue)
   pulsatileNewUnilateral?: boolean;  // pulsatile + new (<3 m) and one-sided (dAVF clue)
+  /** Round 2 (ENT): ear pain, fever or discharge that began in the last days (acute infection) */
+  earInfection?: boolean;
+  /** Round 2 (ENT): discharge for weeks or foul-smelling (chronic otitis / cholesteatoma) */
+  chronicDischarge?: boolean;
+  /** Round 2 (ENT): head injury or barotrauma (diving, flight) within the last month */
+  recentTrauma?: boolean;
 }
 
 export interface CaseHistory {

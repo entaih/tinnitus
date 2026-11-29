@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight, AudioWaveform, CalendarCheck, MoonStar, CheckCircle2, Share2, Stethoscope, Trophy } from 'lucide-react-native';
 import { Banner, Button, Card, Screen, Text } from '@/components';
-import { BackgroundSoundRow, primaryBackground, JourneyCard, TabHeader, WeeklyGoalRing, activeMinutes, activeTasks, backgroundTasks, coreTask, isBackground, isMaintenance, maintenanceWeek, openTask, planForToday, programFinished, refresherActive, structuredWeeks, taskIcon, taskMeta, taskTitle, totalActiveDays, weekActiveDays, weeklyGoalOf } from '@/components/home';
+import { BackgroundSoundRow, QuickCheckIn, primaryBackground, JourneyCard, TabHeader, WeeklyGoalRing, activeMinutes, activeTasks, backgroundTasks, coreTask, isBackground, isMaintenance, maintenanceWeek, openTask, planForToday, programFinished, refresherActive, structuredWeeks, taskIcon, taskMeta, taskTitle, totalActiveDays, weekActiveDays, weeklyGoalOf } from '@/components/home';
 import { useTheme } from '@/theme';
 import { formatDate, useLocale, useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
@@ -163,7 +163,8 @@ export default function HomeScreen() {
                   <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)' }}>{taskMeta(t, nextTask)}</Text>
                 </View>
                 ) : null}
-                <Button title={t('session.start')} icon={<ArrowRight size={18} color={colors.primary} />} variant="inverse" onPress={() => router.push('/session')} />
+                {/* Patient round 2: one tap from Home into the step itself (the session list stays behind "Programı gör"). */}
+                <Button title={t('home.startStep', { min: nextTask.minutes })} icon={<ArrowRight size={18} color={colors.primary} />} variant="inverse" onPress={() => openTask(nextTask, taskKey(pos.week, pos.day, nextTask.id))} />
                 {!reentry ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('home.short')} accessibilityHint={t('session.short.hint')} onPress={() => router.push('/session?short=1')} style={({ pressed }) => ({ minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: space[3], opacity: pressed ? 0.7 : 1 })}>
                     <Text variant="bodySmall" style={{ color: '#FFFFFF', textDecorationLine: 'underline' }}>{t('home.short')}</Text>
@@ -197,17 +198,23 @@ export default function HomeScreen() {
         </>
       )}
 
+      {/* Patient round 2: the 10-second daily check-in is what shows on day 7 whether it helps. */}
+      {program && pos && !finished ? <QuickCheckIn /> : null}
+
       {refresher && program?.refresherUntil ? (
         <Banner tone="info" title={t('home.refresher.title')} body={t('home.refresher.body', { date: formatDate(`${program.refresherUntil}T12:00:00`, locale) })} />
       ) : null}
 
 
+      {/* Patient round 2: fewer equal choices in the first days — quick sound / sleep tiles and the weekly card from day 3. */}
+      {!program || (pos && pos.dayIndex >= 2) ? (
       <View style={{ flexDirection: 'row', gap: space[3] }}>
         {tile(<AudioWaveform size={22} color={colors.primary} />, t('home.quickSound'), t('home.quickSound.short'), () => router.push('/sound/player?preset=enrichment'), colors.primarySoft)}
         {tile(<MoonStar size={22} color={colors.secondaryText} />, t('home.sleep'), t('home.sleep.short'), () => router.push('/sleep'), colors.secondarySoft)}
       </View>
+      ) : null}
 
-      {program && pos && weekDone != null && !finished ? (
+      {program && pos && pos.dayIndex >= 2 && weekDone != null && !finished ? (
         <Card title={t('home.weekly')} right={<Pressable accessibilityRole="button" onPress={() => router.push('/week-review')} style={{ minHeight: 44, justifyContent: 'center' }}><Text variant="caption" tone="primary">{t('week.open')}</Text></Pressable>}>
           <WeeklyGoalRing done={weekDone} goal={goal} />
         </Card>

@@ -22,13 +22,19 @@ import {
   type OctaveCandidate, type PitchPercept, type PitchRunState, type PitchSummary,
 } from '@/audio/psychoacoustics';
 
-type Phase = 'quick' | 'intro' | 'setup' | 'afc' | 'octave' | 'adjust' | 'result';
+type Phase = 'quick' | 'intro' | 'setup' | 'level' | 'afc' | 'octave' | 'adjust' | 'result';
 type SoundType = PitchPercept;
 const RUNS = 3;
 const STIM_MS = 1500;
 const INTER_MS = 400;
 /** Comfortable presentation level for the NBN pair (dB re full scale, before the user cap). */
+/** Ceiling of the presentation level (dB re full scale, before the user cap); −24 for sound-sensitive users. */
 const AFC_LEVEL_DB = -12;
+const AFC_LEVEL_DB_SENSITIVE = -24;
+/** Round 2 (audiologist): the level step starts clearly quiet and moves in 3 dB steps. */
+const LEVEL_START_DB = -40;
+const LEVEL_STEP_DB = 3;
+const LEVEL_PROBE_HZ = 1000;
 type StartPair = readonly [number, number];
 
 export default function PitchScreen() {
@@ -70,7 +76,11 @@ export default function PitchScreen() {
   const [saved, setSaved] = useState(false);
 
   const seq = useRef(0);
-  const level = applyLevelCap(AFC_LEVEL_DB, maxVolume);
+  // Round 2 (audiologist): the user sets the level first ("as loud as my tinnitus"), capped lower for sound-sensitive users.
+  const sensitive = !!mergedLatest(useClinical.getState().assessments)?.history?.soundSensitivity;
+  const ceilingDb = sensitive ? AFC_LEVEL_DB_SENSITIVE : AFC_LEVEL_DB;
+  const [baseDb, setBaseDb] = useState(LEVEL_START_DB);
+  const level = applyLevelCap(Math.min(baseDb, ceilingDb), maxVolume);
   useEffect(() => { if (level.capped) setCapped(true); }, [level.capped]);
 
   const stopAll = useCallback(() => { seq.current++; stopAllOneShots(); void soundEngine.stopAll(); }, []);
@@ -112,6 +122,25 @@ export default function PitchScreen() {
     setPlaying(null);
     setCanChoose(true);
   }, [playNbn]);
+
+  /** Plays the 1 kHz level probe (same narrow-band stimulus as the test) at `db`. */
+  const probe = async (db: number) => {
+    const my = ++seq.current;
+    stopAllOneShots();
+    try {
+      const spec: SoundSpec = { kind: 'narrowband', color: 'white', centerHz: LEVEL_PROBE_HZ, octaves, seconds: Math.ceil(STIM_MS / 1000) + 0.5 };
+      const presented = applyLevelCap(Math.min(db, ceilingDb) + nbnLevelCompensationDb(LEVEL_PROBE_HZ), maxVolume).levelDb;
+      const h = await playSpecOnce(spec, STIM_MS, dbToVolume(presented));
+      await h.finished;
+    } catch (e) { console.warn(e); }
+    if (my !== seq.current) return;
+  };
+  const startLevel = () => { setPhase('level'); void probe(baseDb); };
+  const stepLevel = (delta: number) => {
+    const next = Math.max(LEVEL_START_DB - 15, Math.min(ceilingDb, baseDb + delta));
+    setBaseDb(next);
+    void probe(next);
+  };
 
   const beginRuns = (anchorHz?: number) => {
     setAnchor(anchorHz);
@@ -188,7 +217,7 @@ export default function PitchScreen() {
     stopAllOneShots();
     setPlaying('a');
     try {
-      const h = await playToneOnce(hz, { ms: 1000, levelDb: applyLevelCap(-20, maxVolume).levelDb, warble: true });
+      const h = await playToneOnce(hz, { ms: 1000, levelDb: applyLevelCap(Math.min(baseDb, ceilingDb) - 8, maxVolume).levelDb, warble: true });
       await h.finished;
     } catch (e) { console.warn(e); }
     if (my === seq.current) setPlaying(null);
@@ -226,7 +255,7 @@ export default function PitchScreen() {
         <>
           <Text variant="h1">{t('psy.pitch.quick.title')}</Text>
           <Text variant="body" style={{ fontSize: 19, lineHeight: 28 }}>{t('psy.pitch.quick.body')}</Text>
-          <Button title={t('common.start')} onPress={() => beginRuns(undefined)} />
+          <Button title={t('common.start')} onPress={startLevel} />
         </>
       )}
 
@@ -255,7 +284,21 @@ export default function PitchScreen() {
             <OptionCard key={s} label={t(`psy.pitch.type.${s}`)} hint={s === 'multiple' ? t('psy.pitch.type.multiple.hint') : undefined} selected={soundType === s} onPress={() => setSoundType(s)} />
           ))}
           <Text variant="caption" tone="muted">{t(octaves < 0.4 ? 'psy.pitch.bw.third' : 'psy.pitch.bw.half')}</Text>
-          <Button title={t('common.start')} onPress={() => beginRuns(undefined)} />
+          <Button title={t('common.start')} onPress={startLevel} />
+        </>
+      )}
+
+      {phase === 'level' && (
+        <>
+          <Text variant="h2">{t('psy.pitch.level.title')}</Text>
+          <Text variant="body" style={{ fontSize: 19, lineHeight: 28 }}>{t('psy.pitch.level.body')}</Text>
+          <View style={{ flexDirection: 'row', gap: space[3] }}>
+            <View style={{ flex: 1 }}><Button variant="secondary" title={t('psy.pitch.level.down')} disabled={baseDb <= LEVEL_START_DB - 15} onPress={() => stepLevel(-LEVEL_STEP_DB)} /></View>
+            <View style={{ flex: 1 }}><Button variant="secondary" title={t('psy.pitch.level.up')} disabled={baseDb >= ceilingDb} onPress={() => stepLevel(LEVEL_STEP_DB)} /></View>
+          </View>
+          {baseDb >= ceilingDb ? <Text variant="bodySmall" tone="secondary">{t('psy.capped')}</Text> : null}
+          <Button variant="ghost" title={t('psy.listenAgain')} icon={<RotateCcw size={18} color={colors.primary} />} onPress={() => void probe(baseDb)} />
+          <Button title={t('psy.pitch.level.ok')} onPress={() => { stopAll(); beginRuns(undefined); }} />
         </>
       )}
 

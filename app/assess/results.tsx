@@ -402,7 +402,8 @@ function buildSummary(a: Assessment, t: (k: string, p?: Record<string, string | 
   const lines: string[] = [];
   const h = a.history;
   if (h) {
-    lines.push(t('results.summary.duration', { v: t(`history.onset.${h.onset}`) }));
+    // Round 2 (ENT): the consultation knows "within the last month" — the doctor summary must not widen it to "< 3 months".
+    lines.push(t('results.summary.duration', { v: a.quick?.recent ? t('results.summary.recent') : t(`history.onset.${h.onset}`) }));
     lines.push(t('results.summary.side', { v: t(`history.side.${h.side}`) }));
     lines.push(t('results.summary.character', { v: t(`history.character.${h.character}`) }));
     lines.push(t('results.summary.pattern', { v: t(`history.pattern.${h.pattern}`) }));
@@ -420,6 +421,7 @@ function buildSummary(a: Assessment, t: (k: string, p?: Record<string, string | 
   lines.push(t('results.summary.triage', { tier: tri.tier, v: tri.reasons.map((r) => t(r)).join(', ') }));
   if (h?.age) lines.push(t('results.summary.age', { v: h.age }));
   if (h?.priorAudiometry != null) lines.push(h.priorAudiometry ? t('results.summary.priorAudiometry.yes') : t('results.summary.priorAudiometry.no'));
+  if (a.quick) lines.push(t('results.summary.quick', { v: a.quick.severity, mood: t(a.quick.mood ? 'results.summary.quick.moodPos' : 'results.summary.quick.moodNeg') }));
   const thi = get('THI');
   if (thi) lines.push(t('results.summary.thi', { total: thi.total, band: t(`severity.${thi.band}`) }));
   const hq = get('HQ'); if (hq) lines.push(t('results.summary.hq', { total: hq.total }));

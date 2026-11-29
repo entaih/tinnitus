@@ -212,7 +212,8 @@ export function programArm(profile: Profile, riPositive?: boolean): Program['arm
 }
 
 /** Hyperacusis exposure ramp: 10 min on week 1, +5 min a week, capped at 60 (audiologist B9: level cap stays in the player). */
-export const hyperExposureMinutes = (week: number) => Math.min(60, 10 + (week - 1) * 5);
+/** Round 2 (audiologist): 60 min/day in week 1, +30 min each week, up to 4 h (Formby/TRT: hours of low-level sound, not minutes). */
+export const hyperExposureMinutes = (week: number) => Math.min(240, 60 + (week - 1) * 30);
 
 function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks: ProgramWeek[]; arm: Program['arm']; notchHz?: number } {
   const d = profile.drivers;
@@ -308,7 +309,8 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
       //    Hyperacusis arm (sprint 3 E2): "find your comfortable sound" is a numbered core step on day 1, not a background row.
       if (firstDay && soundEnrichmentOn) { const mp = task('sound.mixingPoint'); tasks.push(mp); coreCandidates.push(mp); }
       if (firstDay && hyperActive) {
-        const ex = task('hyper.exposure', { minutes: hyperExposureMinutes(w), titleKey: 'unit.hyper.exposure.first', numbered: true });
+        // Day 1 numbered step = finding the comfortable level (10 min); the hours of exposure run in the background from day 2.
+        const ex = task('hyper.exposure', { minutes: 10, titleKey: 'unit.hyper.exposure.first', numbered: true });
         tasks.push(ex); coreCandidates.push(ex);
       }
       // 3. Module(s) of the day. On the hyperacusis day 1 the welcome module is its 2-minute summary so that the three
@@ -645,6 +647,7 @@ export function adaptationAdvice(p: Program, opts: { week: number; thiBaseline?:
     else out.push('adapt.onTrack');
   }
   if (opts.somatic && week >= 6 && change != null && change < 7) out.push('adapt.somaticRefer');
+  if (week >= 8 && change != null && change < 7 && p.notchHz) out.push('adapt.notchedSwitch');
   if (week >= 8 && change != null) {
     if (change >= 11) out.push('adapt.responder');
     else if (change >= 7) out.push('adapt.improving');

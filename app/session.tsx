@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowRight, Check, ChevronDown, ChevronUp, MoreHorizontal, SkipForward } from 'lucide-react-native';
-import { Banner, Button, Card, EvidenceChip, Screen, Text, useCitation } from '@/components';
-import { BackgroundSoundRow, primaryBackground, Segmented, SessionComplete, activeMinutes, activeTasks, backgroundTasks, coreTask, isBackground, isMaintenance, maintenanceWeek, openTask, planForToday, returnEventsFor, taskIcon, taskMeta, taskTitle, weekActiveDays, weeklyGoalOf } from '@/components/home';
+import { ArrowRight, Check, ChevronDown, ChevronUp, SkipForward } from 'lucide-react-native';
+import { Banner, Button, Card, Screen, Text, useCitation } from '@/components';
+import { BackgroundSoundRow, primaryBackground, SessionComplete, activeMinutes, activeTasks, backgroundTasks, coreTask, isBackground, isMaintenance, maintenanceWeek, openTask, planForToday, returnEventsFor, taskIcon, taskMeta, taskTitle, weekActiveDays, weeklyGoalOf } from '@/components/home';
 import { useTheme } from '@/theme';
 import { useT } from '@/i18n';
 import { useClinical } from '@/store/clinical';
@@ -33,7 +33,6 @@ export default function SessionScreen() {
   const [skipped, setSkipped] = useState<string[]>([]);
   const [playing, setPlaying] = useState<string[]>([]);
   const [showMore, setShowMore] = useState(false);
-  const [showOptions, setShowOptions] = useState(false);
   const [toastId, setToastId] = useState<string | null>(null);
   const seenDone = useRef<Set<string>>(new Set(Object.keys(program?.completed ?? {})));
   const tracked = useRef<Set<string>>(new Set());
@@ -115,27 +114,24 @@ export default function SessionScreen() {
     completeTask(k);
     void bumpReentryNudge();
     setPlaying((p) => p.filter((id) => id !== task.id));
-    setShowOptions(false);
     setToastId(task.id);
   };
   const start = (task: ProgramTask) => {
     if (isBackground(task)) setPlaying((p) => (p.includes(task.id) ? p : [...p, task.id]));
-    setShowOptions(false);
     openTask(task, keyOf(task.id));
   };
 
   const footer = current ? (
     <View style={{ gap: space[2] }}>
       <Button title={t('session.startTask')} icon={<ArrowRight size={18} color={colors.onPrimary} />} onPress={() => start(current)} />
+      {!plan.reentry ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t(mode === 'short' ? 'session.mode.toFull' : 'session.mode.toShort')} onPress={() => { setMode(mode === 'short' ? 'full' : 'short'); setSkipped([]); setShowMore(false); }} style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+          <Text variant="bodySmall" tone="primary" style={{ textDecorationLine: 'underline' }}>{t(mode === 'short' ? 'session.mode.toFull' : 'session.mode.toShort')}</Text>
+        </Pressable>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
         <Button size="sm" variant="ghost" title={t('session.skip')} icon={<SkipForward size={16} color={colors.primary} />} style={{ flex: 1 }} onPress={() => setSkipped((s) => [...s, current.id])} />
-        {showOptions ? (
-          <Button size="sm" variant="ghost" title={t('session.markDone')} icon={<Check size={16} color={colors.primary} />} style={{ flex: 1 }} onPress={() => markDone(current)} />
-        ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('session.more')} accessibilityState={{ expanded: showOptions }} onPress={() => setShowOptions(true)} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-            <MoreHorizontal size={22} color={colors.textSecondary} />
-          </Pressable>
-        )}
+        <Button size="sm" variant="ghost" title={t('session.markDone')} icon={<Check size={16} color={colors.primary} />} style={{ flex: 1 }} onPress={() => markDone(current)} />
       </View>
     </View>
   ) : (
@@ -173,17 +169,8 @@ export default function SessionScreen() {
         </View>
       </View>
 
-      {!plan.reentry && !allDone ? (
-        <View style={{ gap: space[2] }}>
-          <Segmented<Mode>
-            accessibilityLabel={t('session.mode.a11y')}
-            value={mode}
-            onChange={(m) => { setMode(m); setSkipped([]); setShowMore(false); }}
-            options={[{ value: 'full', label: t('session.mode.full') }, { value: 'short', label: t('session.mode.short') }]}
-          />
-          {mode === 'short' ? <Text variant="caption" tone="secondary" center>{t('session.short.hint')}</Text> : null}
-        </View>
-      ) : null}
+      {/* Patient round 1: one big button on the screen; the short day is a single quiet link instead of a segmented control. */}
+      {!plan.reentry && !allDone && mode === 'short' ? <Text variant="caption" tone="secondary" center>{t('session.short.hint')}</Text> : null}
       {plan.reentry && !allDone ? <Banner tone="info" title={t('home.reentry.title')} body={t('session.short.hint')} /> : null}
 
       {toastTask ? <Banner tone="success" title={t('session.taskDone', { title: taskTitle(t, toastTask), n: toastTask.minutes })} /> : null}
@@ -200,7 +187,6 @@ export default function SessionScreen() {
           <Text variant="body" tone="secondary">{t(`session.why.${current.type}`)}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
             <Text variant="caption" tone="muted">{taskMeta(t, current)}</Text>
-            {current.evidence && current.citation ? <EvidenceChip level={current.evidence} onPress={() => cite.open(current.citation!)} /> : null}
           </View>
         </Card>
       ) : allDone ? (

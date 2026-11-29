@@ -73,9 +73,11 @@ export function pta4Hl(a: Assessment): number | null {
 
 const TIER_OF_REASON: Record<string, Tier> = {
   'triage.selfHarm': 0, 'triage.neuro': 0, 'triage.vertigo': 0,
-  'triage.suddenHL': 1, 'triage.possibleSSNHL': 1,
+  'triage.suddenHL': 1, 'triage.possibleSSNHL': 1, 'triage.recentTrauma': 1,
+  'triage.earInfection': 2, 'triage.chronicDischarge': 2, 'triage.recentUnilateralHL': 2, 'triage.severeDistressQuick': 2,
   'triage.rapidWorsening': 2, 'triage.severeDistress': 2, 'triage.pulsatileUrgent': 2, 'triage.mentalHealth': 2,
-  'triage.pulsatile': 3, 'triage.unilateral': 3, 'triage.otorrhoea': 3, 'triage.trauma': 3, 'triage.ototoxic': 3,
+  // Round 2 (ENT): every pulsatile tinnitus is seen within 2 weeks (imaging decided by ENT) — tier 2, one deadline everywhere.
+  'triage.pulsatile': 2, 'triage.unilateral': 3, 'triage.otorrhoea': 3, 'triage.trauma': 3, 'triage.ototoxic': 3,
   'triage.meniere': 3, 'triage.asymmetry': 3, 'triage.objective': 3,
   'triage.hearingLoss': 4, 'triage.neverTested': 4,
 };
@@ -101,7 +103,8 @@ export function computeTriage(a: Assessment): TriageResult {
   // Round 1 (ENT): a new (< 1 month) one-sided tinnitus with fullness or a hearing drop may be an unnoticed sudden hearing loss.
   if (!rf?.suddenHearingLoss && a.quick?.recent && (h?.side === 'left' || h?.side === 'right') && (h?.earFullness || h?.hearingDifficulty)) push('triage.possibleSSNHL');
   if (rf?.rapidWorsening) push('triage.rapidWorsening');
-  if ((thi && thi.total >= 58) || (phq && phq.total >= 20) || (gad && gad.total >= 15) || (!thi && a.quick?.severity === 4)) push('triage.severeDistress');
+  if ((thi && thi.total >= 58) || (phq && phq.total >= 20) || (gad && gad.total >= 15)) push('triage.severeDistress');
+  else if (!thi && a.quick?.severity === 4) push('triage.severeDistressQuick');
   if ((phq && phq.total >= 15 && phq.total < 20)) push('triage.mentalHealth');
   const unilateral = !!rf?.unilateralSymptoms || h?.side === 'left' || h?.side === 'right';
   if (rf?.pulsatile) {
@@ -109,8 +112,15 @@ export function computeTriage(a: Assessment): TriageResult {
     else push('triage.pulsatile');
   }
   if (unilateral) push('triage.unilateral');
-  if (rf?.otorrhoeaOrPain) push('triage.otorrhoea');
-  if (rf?.headTrauma) push('triage.trauma');
+  // Round 2 (ENT): acute infection → GP in 24–48 h; chronic/foul discharge → ENT in 2 weeks; a recent injury → ENT in 24 h.
+  if (rf?.earInfection) push('triage.earInfection');
+  if (rf?.chronicDischarge) push('triage.chronicDischarge');
+  if (rf?.otorrhoeaOrPain && !rf.earInfection && !rf.chronicDischarge) push('triage.otorrhoea');
+  if (rf?.recentTrauma) push('triage.recentTrauma');
+  else if (rf?.headTrauma) push('triage.trauma');
+  // Round 2 (ENT): a recent one-sided tinnitus that is not a possible sudden loss still needs ENT + audiology within 2 weeks.
+  const oneSided = h?.side === 'left' || h?.side === 'right';
+  if (oneSided && a.quick && !reasons.includes('triage.possibleSSNHL') && !rf?.suddenHearingLoss && h?.onset === 'lt3m' && (a.quick.recent || h.earFullness || h.hearingDifficulty)) push('triage.recentUnilateralHL');
   if (rf?.newOtotoxicDrug || h?.ototoxicMeds) push('triage.ototoxic');
   // Round 1 (ENT): fullness + hearing difficulty alone is far more often wax, fluid or a sudden loss; Ménière needs the attacks.
   if (rf?.menierePattern || (h?.earFullness && h?.hearingDifficulty && a.causeAnswers?.vertigoEpisodes)) push('triage.meniere');

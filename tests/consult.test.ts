@@ -109,6 +109,6 @@ test('C8 impact stands in for the THI band; jaw/neck clues add the somatic add-o
 
 test('C9 an unbearable impact raises the referral to two weeks without blocking treatment', () => {
   const plan = consultPlan(asAssessment({ ...base, impact: ['4'] }));
-  assert.ok(plan.profile.triageReasons.includes('triage.severeDistress'));
+  assert.ok(plan.profile.triageReasons.includes('triage.severeDistressQuick'));
   assert.equal(plan.blocked, false);
 });

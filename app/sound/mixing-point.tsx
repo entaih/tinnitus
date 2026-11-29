@@ -1,16 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCircle2 } from 'lucide-react-native';
-import { Screen, Text, Button, Card, EvidenceChip, useCitation, Disclaimer } from '@/components';
+import { Screen, Text, Button, Card } from '@/components';
 import { VolumeSlider, mixer, useSoundEngine } from '@/components/sound';
 import { useTheme } from '@/theme';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
 import { useMixingPoint } from '@/audio/mixingPoint';
+import { useClinical } from '@/store/clinical';
+import { programPosition, taskKey as keyOf, tasksForDay } from '@/clinical/program';
+import { openTask } from '@/components/home/openTask';
 
-const START = 0.08;
-const STEP_DOWN = 0.05;
+/** Round 2 (audiologist): start clearly quiet; save −1.5 dB below the blend point (×0.84), never 0. */
+const START = 0.04;
+const SAVE_FACTOR = 0.84;
+const MIN_LEVEL = 0.01;
 
 type Step = 'intro' | 'calibrate' | 'done';
 
@@ -21,7 +26,8 @@ export default function MixingPointScreen() {
   const maxVolume = useSettings((s) => s.maxVolume);
   const mp = useMixingPoint();
   const eng = useSoundEngine();
-  const { open, sheet } = useCitation();
+  const { taskKey } = useLocalSearchParams<{ taskKey?: string }>();
+  const completeTask = useClinical((s) => s.completeTask);
   const [step, setStep] = useState<Step>('intro');
   const [saved, setSaved] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -37,13 +43,25 @@ export default function MixingPointScreen() {
     } finally { setLoading(false); }
   };
   const blends = async () => {
-    const level = Math.max(0, Math.round((eng.master - STEP_DOWN) * 100) / 100);
+    const level = Math.max(MIN_LEVEL, Math.round(eng.master * SAVE_FACTOR * 100) / 100);
     mixer.setMaster(level);
     await mp.set(level);
+    // Patient round 2: the day-1 step counts as done the moment the level is saved (Home stops asking for it again).
+    if (typeof taskKey === 'string' && taskKey) completeTask(taskKey);
     setSaved(level);
     setStep('done');
   };
-  const goPlayer = () => { keepPlaying.current = true; router.replace({ pathname: '/sound/player', params: { preset: 'enrichment' } }); };
+  /** Continue into today's background sound task (so its minutes count), else the plain player. */
+  const goPlayer = () => {
+    keepPlaying.current = true;
+    const p = useClinical.getState().program;
+    if (p) {
+      const pos = programPosition(p);
+      const bg = tasksForDay(p, pos.week, pos.day).find((x) => x.type === 'sound' && x.route.startsWith('/sound/player'));
+      if (bg) { router.back(); openTask(bg, keyOf(pos.week, pos.day, bg.id)); return; }
+    }
+    router.replace({ pathname: '/sound/player', params: { preset: 'enrichment' } });
+  };
   const finish = () => { void mixer.stopAll(); router.back(); };
 
   return (
@@ -55,13 +73,9 @@ export default function MixingPointScreen() {
             <Text variant="h1">{t('mixing.title')}</Text>
             <Text variant="body">{t('mixing.intro1')}</Text>
             <Text variant="body">{t('mixing.intro2')}</Text>
-            <Card variant="tinted">
-              <Text variant="bodySmall">{t('mixing.evidence')}</Text>
-              <EvidenceChip level="rct" onPress={() => open('scherer2019')} />
-            </Card>
             {mp.value != null ? <Text variant="bodySmall" tone="secondary">{t('mixing.current', { pct: Math.round(mp.value * 100) })}</Text> : null}
             <Text variant="bodySmall" tone="secondary">{t('mixing.headphones')}</Text>
-            <Button title={t('common.start')} onPress={() => void begin()} loading={loading} />
+            <Button title={t('mixing.startSound')} onPress={() => void begin()} loading={loading} />
           </>
         ) : null}
 
@@ -87,15 +101,10 @@ export default function MixingPointScreen() {
               <Text variant="numeric">{Math.round((saved ?? 0) * 100)} %</Text>
               <Text variant="body" center>{t('mixing.savedBody')}</Text>
             </View>
-            <Card variant="tinted">
-              <Text variant="bodySmall">{t('mixing.useHint')}</Text>
-            </Card>
             <Button title={t('mixing.goPlayer')} onPress={goPlayer} />
             <Button variant="ghost" title={t('common.done')} onPress={finish} />
           </>
         ) : null}
-        <Disclaimer textKey="disclaimer.short" />
-        {sheet}
       </Screen>
     </>
   );

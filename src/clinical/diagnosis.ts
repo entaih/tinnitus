@@ -78,9 +78,10 @@ export const CRITERIA: Record<CauseId, Criteria> = {
   ssnhl: { required: [['suddenHL']], supporting: ['unilateral', 'acute', 'fullness'], contradicting: [] },
   meniere: { required: [['vertigoAttacks']], supporting: ['fullness', 'fluctuating', 'lowPitch', 'unilateral', 'hearingLoss'], contradicting: [] },
   conductive: { required: [['blockedAfterCold', 'fullness', 'pressureRelief', 'otorrhoea']], supporting: ['autophony', 'lowPitch', 'pressureRelief', 'blockedAfterCold'], contradicting: ['notch'] },
-  otosclerosis: { required: [['hearingLoss']], supporting: ['betterInNoise', 'familyEarlyHL', 'progressiveYoung', 'lowPitch'], contradicting: ['suddenHL', 'older'] },
+  // Round 2 (ENT): hearing loss alone is not otosclerosis — it needs a specific clue (paracusis or early family hearing loss).
+  otosclerosis: { required: [['hearingLoss'], ['betterInNoise', 'familyEarlyHL']], supporting: ['betterInNoise', 'familyEarlyHL', 'progressiveYoung', 'lowPitch'], contradicting: ['suddenHL', 'older'] },
   ototoxic: { required: [['ototoxicMeds']], supporting: ['bilateral', 'highPitch', 'hearingLoss', 'acute'], contradicting: [] },
-  somaticCervical: { required: [['somaticModulation', 'rasstPositive', 'somaticTestPositive']], supporting: ['neckPain', 'normalScreen', 'unilateral'], contradicting: [] },
+  somaticCervical: { required: [['somaticModulation', 'rasstPositive', 'somaticTestPositive']], supporting: ['neckPain', 'normalScreen'], contradicting: [] },
   somaticTmd: { required: [['somaticModulation', 'rasstPositive', 'somaticTestPositive']], supporting: ['jawPain', 'bruxism', 'normalScreen'], contradicting: [] },
   vascular: { required: [['pulsatile']], supporting: ['neckModulates', 'unilateral', 'pulsatileUrgent'], contradicting: [] },
   systemic: { required: [['palpitations', 'highBp']], supporting: ['pulsatile', 'bilateral'], contradicting: [] },
@@ -119,7 +120,8 @@ function evaluate(id: CauseId, f: Features): DxEntry {
   const c = CRITERIA[id];
   const requiredMet = c.required.every((group) => group.some((k) => f[k]));
   const reqMetKeys = c.required.flatMap((g) => g.filter((k) => f[k]));
-  const supMet = c.supporting.filter((k) => f[k]);
+  // Round 2 (ENT): a clue that met a required group is not counted again as support (it inflated sscd/myoclonus/conductive).
+  const supMet = c.supporting.filter((k) => f[k] && !reqMetKeys.includes(k));
   const missing = c.supporting.filter((k) => !f[k]);
   const contradictions = c.contradicting.filter((k) => f[k]);
   let certainty: Certainty = 'low';
@@ -138,11 +140,14 @@ export function diagnose(a: Assessment): Diagnosis {
   const f = extractFeatures(a);
   const ranked = rankCauses(a);
   const scoreOf = (id: CauseId) => ranked.find((r) => r.id === id)?.score ?? -99;
-  // Round 1 (ENT): without an audiogram Ménière's can only be "probable" (Lopez-Escamez 2015) — certainty capped at moderate.
-  const entries = (Object.keys(CAUSES) as CauseId[]).map((id) => evaluate(id, f)).map((e) => (e.id === 'meniere' && !a.hearing && e.certainty === 'high' ? { ...e, certainty: 'moderate' as Certainty } : e));
+  // Rounds 1–2 (ENT): from the history alone (no hearing screen) no cause is "high" certainty — capped at moderate
+  // (Ménière's without an audiogram is "probable" at most, Lopez-Escamez 2015).
+  // A reported sudden hearing loss is the exception: the history itself is the urgent finding.
+  const entries = (Object.keys(CAUSES) as CauseId[]).map((id) => evaluate(id, f)).map((e) => (!a.hearing && e.id !== 'ssnhl' && e.certainty === 'high' ? { ...e, certainty: 'moderate' as Certainty } : e));
 
   const mechanisms = entries.filter((e) => !e.mustExclude && (e.requiredMet || e.id === 'central') && e.met.length > 0);
-  const excludes = entries.filter((e) => e.mustExclude && e.met.length > 0);
+  // Round 2 (ENT): a must-exclude cause is listed only when its entry criterion is met (not for any single shared clue).
+  const excludes = entries.filter((e) => e.mustExclude && e.requiredMet && e.met.length > 0);
   const byStrength = (x: DxEntry, y: DxEntry) => RANK[y.certainty] - RANK[x.certainty] || scoreOf(y.id) - scoreOf(x.id);
   mechanisms.sort(byStrength); excludes.sort(byStrength);
 

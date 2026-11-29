@@ -4,7 +4,7 @@ import { ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type 
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BookOpen, CheckCircle2, Clock3 } from 'lucide-react-native';
-import { Screen, Text, Card, Button, Banner, Chip, EvidenceChip, Disclaimer, useCitation } from '@/components';
+import { Screen, Text, Card, Button, Banner, Chip, Disclaimer, useCitation } from '@/components';
 import { MarkdownLite, PracticeTimer, Worksheet, Checklist, ExposurePractice, SleepWindowCalc, HierarchyBuilder } from '@/components/mind';
 import { resumeIndex, useModuleProgress } from '@/components/home/moduleProgress';
 import { SUMMARY_MINUTES } from '@/components/home/taskBudget';
@@ -48,7 +48,9 @@ export default function ModuleScreen() {
   const mod = getModule(String(id));
   const [practiceMinutes, setPracticeMinutes] = useState(0);
   const [finished, setFinished] = useState<'full' | 'summary' | null>(null);
-  const [showFull, setShowFull] = useState(summaryParam !== '1');
+  // Patient rounds 1–2: every lesson opens on its 2-minute summary; the full text is one tap away.
+  const [showFull, setShowFull] = useState(false);
+  void summaryParam;
   const startedAt = useMemo(() => Date.now(), []);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const sectionY = useRef<number[]>([]);
@@ -143,8 +145,6 @@ export default function ModuleScreen() {
       <View style={{ alignItems: 'center' }}><TrackArt track={trackArtFor(mod.id)} width={150} accessibilityLabel={mod.title[locale]} /></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
         <Chip label={t('mind.module.minutes', { n: SUMMARY_MINUTES })} />
-        {/* One evidence chip per distinct level (three identical "Kılavuz önerisi" chips read as noise). */}
-        {Array.from(new Map(mod.citations.map((c) => [citation(c)?.level, c] as const)).values()).map((c) => { const cit = citation(c); return cit ? <EvidenceChip key={c} level={cit.level} onPress={() => open(c)} /> : null; })}
       </View>
       <View style={{ gap: space[2] }} accessibilityRole="list">
         {bullets.map((b, i) => (
@@ -158,13 +158,10 @@ export default function ModuleScreen() {
       </View>
       {!finished ? (
         <View style={{ gap: space[2] }}>
-          {!showFull ? <Button title={t('module.summary.readFull')} icon={<BookOpen size={18} color={colors.onPrimary} />} onPress={() => setShowFull(true)} /> : null}
           {key && !taskDone ? (
-            <>
-              <Button variant={showFull ? 'ghost' : 'secondary'} size={showFull ? 'sm' : undefined} title={t('module.summary.onlyToday')} icon={<Clock3 size={16} color={colors.primary} />} onPress={() => finish('summary')} />
-              {!showFull ? <Text variant="caption" tone="secondary" center>{t('module.summary.onlyTodayHint')}</Text> : null}
-            </>
+            <Button variant={showFull ? 'ghost' : 'primary'} size={showFull ? 'sm' : undefined} title={t('module.summary.onlyToday')} icon={<Clock3 size={16} color={showFull ? colors.primary : colors.onPrimary} />} onPress={() => finish('summary')} />
           ) : null}
+          {!showFull ? <Button variant={key && !taskDone ? 'secondary' : 'primary'} title={t('module.summary.readFull')} icon={<BookOpen size={18} color={key && !taskDone ? colors.primaryPressed : colors.onPrimary} />} onPress={() => setShowFull(true)} /> : null}
         </View>
       ) : null}
     </Card>

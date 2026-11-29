@@ -126,10 +126,10 @@ test('hyperacusis arm: "find your comfortable sound" from day 1 (10 min, core), 
   assert.equal(ex!.core, true);
   assert.equal(ex!.titleKey, 'unit.hyper.exposure.first');
   assert.ok(!d1.some((t) => t.id === 'sound.mixingPoint' || t.id === 'sound.enrichment'));
-  assert.equal(tasksForDay(p, 2, 1).find((t) => t.id === 'hyper.exposure')!.minutes, 15);
+  assert.equal(tasksForDay(p, 2, 1).find((t) => t.id === 'hyper.exposure')!.minutes, 90);
   assert.equal(tasksForDay(p, 2, 1).find((t) => t.id === 'hyper.exposure')!.titleKey, 'unit.hyper.exposure');
-  assert.equal(hyperExposureMinutes(11), 60);
-  assert.equal(hyperExposureMinutes(12), 60);
+  assert.equal(hyperExposureMinutes(7), 240);
+  assert.equal(hyperExposureMinutes(12), 240);
   for (const week of p.weeks) for (const day of week.days) assert.ok(day.tasks.some((t) => t.id === 'hyper.exposure'), `w${week.week}d${day.day}: sound every day`);
   assert.ok(ids(p, 1, 6).includes('edu.hyperacusis'));
   assert.ok(ids(p, 2, 6).includes('edu.whatIsTinnitus'));
