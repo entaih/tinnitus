@@ -141,7 +141,7 @@ export interface Assessment {
    * v1.1 "Tinnitus Doktoru" consultation: impact 1–4 (a little … unbearable) and a one-item mood screen. Stands in for the
    * THI severity band until the THI is taken (the THI always wins when present).
    */
-  quick?: { date: string; severity: 1 | 2 | 3 | 4; mood: boolean };
+  quick?: { date: string; severity: 1 | 2 | 3 | 4; mood: boolean; /** onset within the last month (round 1: sudden-hearing-loss window) */ recent?: boolean };
 }
 
 export type Triage = 'urgent' | 'audiology' | 'selfcare';

@@ -10,7 +10,7 @@ import { LogSlider } from '@/components/psycho';
 import { useTheme } from '@/theme';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
-import { useClinical } from '@/store/clinical';
+import { mergedLatest, useClinical } from '@/store/clinical';
 import { useAssessmentId } from '@/hooks/useProfile';
 import type { Side } from '@/clinical/types';
 import { soundEngine } from '@/audio/engine';
@@ -22,7 +22,7 @@ import {
   type OctaveCandidate, type PitchPercept, type PitchRunState, type PitchSummary,
 } from '@/audio/psychoacoustics';
 
-type Phase = 'intro' | 'setup' | 'afc' | 'octave' | 'adjust' | 'result';
+type Phase = 'quick' | 'intro' | 'setup' | 'afc' | 'octave' | 'adjust' | 'result';
 type SoundType = PitchPercept;
 const RUNS = 3;
 const STIM_MS = 1500;
@@ -45,9 +45,13 @@ export default function PitchScreen() {
   const assessmentId = useAssessmentId();
   const { open, sheet } = useCitation();
 
-  const [phase, setPhase] = useState<Phase>('intro');
-  const [side, setSide] = useState<Side>('both');
-  const [soundType, setSoundType] = useState<SoundType>('tonal');
+  // From the consultation (patient round 1): ear and sound type are already known — one short screen, then straight to the test.
+  const consultHistory = fromConsult ? mergedLatest(useClinical.getState().assessments)?.history : undefined;
+  const [phase, setPhase] = useState<Phase>(fromConsult ? 'quick' : 'intro');
+  const [side, setSide] = useState<Side>(() => consultHistory?.side ?? 'both');
+  const [soundType, setSoundType] = useState<SoundType>(() => (consultHistory?.character === 'hissing' ? 'hiss' : consultHistory?.character === 'buzzing' || consultHistory?.character === 'roaring' ? 'buzz' : 'tonal'));
+  /** Fine-tuned more than half an octave away from the test result: saved with low confidence (audiologist round 1). */
+  const [adjustedFar, setAdjustedFar] = useState(false);
   /** Start pairs for the three runs, in random order (one pair per run: 1k/8k, 500/6k, 2k/10k). */
   const [pairs, setPairs] = useState<StartPair[]>(() => shuffleCandidates([...PITCH_START_PAIRS]));
   const [run, setRun] = useState<PitchRunState>(() => startPitchRun({ startPair: PITCH_START_PAIRS[0] }));
@@ -135,7 +139,9 @@ export default function PitchScreen() {
       void playPair(s);
       return;
     }
-    const sum = summarisePitchRuns(results);
+    const raw = summarisePitchRuns(results);
+    // Audiologist round 1: runs re-started from an anchor after the octave check converge artificially — never "high".
+    const sum = anchor != null && raw.confidence === 'high' ? { ...raw, confidence: 'medium' as const } : raw;
     setSummary(sum);
     if (!octaveChecked) {
       setCandidates(shuffleCandidates(octaveCandidates(sum.estimateHz)));
@@ -188,15 +194,18 @@ export default function PitchScreen() {
     if (my === seq.current) setPlaying(null);
   };
 
-  const finishWith = (hz: number, m: 'afc' | 'adjust') => { stopAll(); setFinalHz(hz); setMethod(m); setPhase('result'); };
+  const finishWith = (hz: number, m: 'afc' | 'adjust') => {
+    stopAll(); setFinalHz(hz); setMethod(m); setPhase('result');
+    setAdjustedFar(m === 'adjust' && !!summary && Math.abs(Math.log2(hz / summary.estimateHz)) > 0.5);
+  };
 
   const save = () => {
     if (!finalHz || !summary || saved) return;
-    savePsycho(assessmentId, { pitchHz: Math.round(finalHz), pitchConfidence: summary.confidence });
+    savePsycho(assessmentId, { pitchHz: Math.round(finalHz), pitchConfidence: adjustedFar ? 'low' : summary.confidence });
     setSaved(true);
   };
 
-  const restart = () => { stopAll(); setOctaveChecked(false); setSummary(null); setFinalHz(null); setSaved(false); setPhase('setup'); };
+  const restart = () => { stopAll(); setOctaveChecked(false); setSummary(null); setFinalHz(null); setSaved(false); setAdjustedFar(false); setPhase(fromConsult ? 'quick' : 'setup'); };
 
   const choiceBtn = (label: string, a11y: string, active: boolean, onPress: () => void) => (
     <Pressable
@@ -212,6 +221,14 @@ export default function PitchScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: t('psy.pitch.title') }} />
+
+      {phase === 'quick' && (
+        <>
+          <Text variant="h1">{t('psy.pitch.quick.title')}</Text>
+          <Text variant="body" style={{ fontSize: 19, lineHeight: 28 }}>{t('psy.pitch.quick.body')}</Text>
+          <Button title={t('common.start')} onPress={() => beginRuns(undefined)} />
+        </>
+      )}
 
       {phase === 'intro' && (
         <>
@@ -250,6 +267,7 @@ export default function PitchScreen() {
           </View>
           {capped ? <Banner tone="info" title={t('psy.capped')} /> : null}
           <Text variant="h2" center style={{ marginTop: space[4] }}>{t('psy.pitch.afc.question')}</Text>
+          <Text variant="caption" tone="secondary" center>{t('psy.pitch.afc.hint')}</Text>
           <Text variant="bodySmall" tone="secondary" center accessibilityLiveRegion="polite">
             {playing === 'a' ? t('psy.pitch.afc.playingA') : playing === 'b' ? t('psy.pitch.afc.playingB') : canChoose ? t('psy.pitch.afc.choose') : ' '}
           </Text>
@@ -293,27 +311,29 @@ export default function PitchScreen() {
           <Text variant="h1">{t('psy.pitch.result.title')}</Text>
           <Card>
             <Text variant="numeric">{roundHz(finalHz).toLocaleString('tr-TR')} Hz</Text>
-            <Text variant="bodySmall" tone="secondary">{t('psy.pitch.result.band', { lo: roundHz(summary.lowHz), hi: roundHz(summary.highHz) })}</Text>
+            {fromConsult ? null : <Text variant="bodySmall" tone="secondary">{t('psy.pitch.result.band', { lo: roundHz(summary.lowHz), hi: roundHz(summary.highHz) })}</Text>}
             <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
               <Chip tone={summary.confidence === 'high' ? 'success' : summary.confidence === 'medium' ? 'primary' : 'warning'} label={t('psy.pitch.result.conf', { c: t(`psy.pitch.conf.${summary.confidence}`) })} />
               <Chip label={t('psy.pitch.result.method', { m: t(`psy.pitch.method.${method}`) })} />
               <Chip label={t(`psy.pitch.side.${side}`)} />
             </View>
-            {summary.confidence === 'low' ? <Text variant="bodySmall" tone="warning">{t('psy.pitch.result.lowHint')}</Text> : null}
-            <Text variant="bodySmall" tone="secondary">{t('psy.pitch.result.protocol', { oct: octaves < 0.4 ? '1/3' : '1/2' })}</Text>
+            {summary.confidence === 'low' || adjustedFar ? <Text variant="bodySmall" tone="warning">{t('psy.pitch.result.lowHint')}</Text> : null}
+            {fromConsult ? null : <Text variant="bodySmall" tone="secondary">{t('psy.pitch.result.protocol', { oct: octaves < 0.4 ? '1/3' : '1/2' })}</Text>}
           </Card>
-          {notchedPresetEligible(finalHz, summary.confidence)
+          {fromConsult ? null : notchedPresetEligible(finalHz, summary.confidence)
             ? <Text variant="bodySmall" tone="secondary">{t('psy.pitch.result.use')}</Text>
             : <Banner tone="info" title={t('psy.pitch.result.notchedLocked')} body={t(finalHz > 8000 ? 'psy.pitch.result.notchedLocked.high' : 'psy.pitch.result.notchedLocked.low')} />}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <EvidenceChip level="rct" onPress={() => open('wunderlich2015')} />
-            <Text variant="caption" tone="secondary" style={{ flex: 1 }}>{t('psy.pitch.evidence')}</Text>
-          </View>
+          {fromConsult ? null : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <EvidenceChip level="rct" onPress={() => open('wunderlich2015')} />
+              <Text variant="caption" tone="secondary" style={{ flex: 1 }}>{t('psy.pitch.evidence')}</Text>
+            </View>
+          )}
           {/* Opened from the diagnosis card (?from=dx): back to the results with the "kesinlik arttı" banner instead of chaining the loudness match. */}
           <Button title={fromConsult ? t('consult.backToDoctor') : fromDx ? t('dx.backToResults') : saved ? t('psy.pitch.continueLoudness') : t('psy.saveContinue')} onPress={() => { save(); router.replace(fromConsult ? '/consult?report=1&pitched=1' : fromDx ? DX_RETURN_ROUTE : `/assess/loudness?hz=${Math.round(finalHz)}`); }} />
-          <Button variant="secondary" title={t('common.save')} disabled={saved} onPress={save} />
+          {fromConsult ? null : <Button variant="secondary" title={t('common.save')} disabled={saved} onPress={save} />}
           <Button variant="ghost" title={t('psy.redo')} onPress={restart} />
-          <Disclaimer />
+          {fromConsult ? null : <Disclaimer />}
         </>
       )}
       {sheet}

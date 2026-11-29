@@ -1,5 +1,5 @@
 import type { Program, ProgramTask } from '@/clinical/types';
-import { dayCompletion, isProgramFinished, maintenanceWeekOf, structuredWeeksOf, taskKey, tasksForDay } from '@/clinical/program';
+import { dayCompletion, isProgramFinished, localDateISO, maintenanceWeekOf, structuredWeeksOf, taskKey, tasksForDay } from '@/clinical/program';
 import type { TFn } from '@/i18n';
 
 /** Default active-minute budget when the programme preferences are not stored (Sprint 1: 30 → 15). */
@@ -170,7 +170,7 @@ export function weeklyGoalOf(p: Pick<Program, 'phase' | 'weeklyGoal'> | null | u
 /** True while a refresher block (THI +13 in maintenance) is running: `refresherUntil` is today or later. */
 export function refresherActive(p: Pick<Program, 'refresherUntil'> | null | undefined, now = new Date()): boolean {
   if (!p?.refresherUntil) return false;
-  return p.refresherUntil >= now.toISOString().slice(0, 10);
+  return p.refresherUntil >= localDateISO(now);
 }
 
 /** True once the structured weeks are behind the user and maintenance has not started (sprint 3 E1): `isProgramFinished` (Team A, A1). */

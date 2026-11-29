@@ -10,10 +10,12 @@ import { useTheme } from '@/theme';
 import { useT, type TFn } from '@/i18n';
 import { mergedLatest, useClinical } from '@/store/clinical';
 import { buildProfile } from '@/clinical/engine';
-import { assessmentPrefs, generateProgram, type ProgramPrefs } from '@/clinical/program';
-import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, type ConsultAnswers, type ConsultPlan, type ConsultStep, type RxItem } from '@/clinical/consult';
+import { assessmentPrefs, generateProgram, programPosition, taskKey, tasksForDay, type ProgramPrefs } from '@/clinical/program';
+import { openTask } from '@/components/home/openTask';
+import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, programSoundOf, type ConsultAnswers, type ConsultPlan, type ConsultStep, type RxItem } from '@/clinical/consult';
 
-const TYPING_MS = 650;
+const TYPING_MS = 350;
+const PITCH_ROUTE = '/assess/pitch?from=consult';
 
 /** Param values starting with "@" are i18n keys themselves (e.g. the clinician and the "how soon" line). */
 const tx = (t: TFn, key: string, params?: Record<string, string | number>) =>
@@ -82,15 +84,19 @@ export default function ConsultScreen() {
     const st = useClinical.getState();
     const a = mergedLatest(st.assessments);
     if (!a || !plan) return;
-    const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true };
+    const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true, soundPreset: programSoundOf(plan) };
+    const p = generateProgram(buildProfile(a), prefs);
     st.setProgramPrefs(prefs);
-    st.setProgram(generateProgram(buildProfile(a), prefs));
+    st.setProgram(p);
     router.replace('/(tabs)');
-    if (plan.sound.preset && !plan.sound.needsPitch) router.push(`/sound/player?preset=${plan.sound.preset}`);
+    // Patient round 1: the first sound opens straight away AS today's programme task, so its minutes count on Home.
+    const pos = programPosition(p);
+    const snd = tasksForDay(p, pos.week, pos.day).find((x) => x.type === 'sound');
+    if (snd) openTask(snd, taskKey(pos.week, pos.day, snd.id));
   };
   const runAction = (item: RxItem) => {
     if (!plan) return;
-    if (item.action === 'pitch') router.push('/assess/pitch?from=consult');
+    if (item.action === 'pitch') router.push(PITCH_ROUTE);
     else if (item.action === 'sound' && plan.sound.preset) router.push(`/sound/player?preset=${plan.sound.preset}`);
     else if (item.action === 'crisis') router.push('/crisis');
     else if (item.action === 'hearing') router.push('/assess/hearing');
@@ -98,7 +104,7 @@ export default function ConsultScreen() {
   };
 
   const answerText = (s: ConsultStep) => (answers[s.id] ?? []).map((v) => t(`consult.${s.id}.${v}`)).join(', ');
-  const ackText = (s: ConsultStep, i: number) => (s.id === 'safety' && answers.safety?.[0] === 'none' ? t('consult.ack.safetyNone') : t(`consult.ack.${(i % 3) + 1}`));
+  const ackText = (s: ConsultStep) => (s.id === 'safety' && answers.safety?.[0] === 'none' ? t('consult.ack.safetyNone') : null);
 
   // --- footer --------------------------------------------------------------------------------------------------------
   const optionButton = (label: string, selected: boolean, onPress: () => void, key: string) => (
@@ -112,9 +118,16 @@ export default function ConsultScreen() {
   const interviewFooter = current && !typing ? (
     <View style={{ gap: space[2] }}>
       <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: space[2] }} keyboardShouldPersistTaps="handled">
-        {current.options.map((v) => optionButton(t(`consult.${current.id}.${v}`), pending.includes(v), () => (current.multi ? toggle(current, v) : answer(current, [v])), v))}
+        {current.none && !pending.length ? (
+          <Pressable key="none" accessibilityRole="button" accessibilityLabel={t(`consult.${current.id}.none`)} onPress={() => answer(current, [current.none!])}
+            style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderRadius: radius.md, backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 })}>
+            <Text variant="bodyStrong" style={{ color: colors.onPrimary }}>{t(`consult.${current.id}.none`)}</Text>
+            <ArrowRight size={18} color={colors.onPrimary} />
+          </Pressable>
+        ) : null}
+        {current.options.filter((v) => v !== current.none).map((v) => optionButton(t(`consult.${current.id}.${v}`), pending.includes(v), () => (current.multi ? toggle(current, v) : answer(current, [v])), v))}
       </ScrollView>
-      {current.multi ? <Button title={t('consult.continue')} disabled={!pending.length} icon={<ArrowRight size={18} color={pending.length ? colors.onPrimary : colors.textMuted} />} onPress={() => answer(current, pending)} /> : null}
+      {current.multi && pending.length ? <Button title={t('consult.continue')} disabled={!pending.length} icon={<ArrowRight size={18} color={pending.length ? colors.onPrimary : colors.textMuted} />} onPress={() => answer(current, pending)} /> : null}
       {answered.length ? (
         <Pressable accessibilityRole="button" onPress={undo} style={{ minHeight: 40, flexDirection: 'row', gap: space[1], alignItems: 'center', justifyContent: 'center' }}>
           <Undo2 size={16} color={colors.primary} /><Text variant="bodySmall" tone="primary">{t('consult.undo')}</Text>
@@ -142,7 +155,7 @@ export default function ConsultScreen() {
         {needsAck && !programCurrent ? <CheckRow checked={ack} label={t('consult.ack.appointment')} onToggle={() => setAck((v) => !v)} /> : null}
         {plan.sound.needsPitch ? (
           <>
-            <Button title={t('consult.cta.pitch')} disabled={locked} icon={<ArrowRight size={18} color={locked ? colors.textMuted : colors.onPrimary} />} onPress={() => router.push('/assess/pitch?from=consult')} />
+            <Button title={t('consult.cta.pitch')} disabled={locked} icon={<ArrowRight size={18} color={locked ? colors.textMuted : colors.onPrimary} />} onPress={() => router.push(PITCH_ROUTE)} />
             {!programCurrent ? <Button variant="ghost" title={t('consult.cta.skipPitch')} disabled={locked} onPress={startTreatment} /> : null}
           </>
         ) : programCurrent ? (
@@ -168,7 +181,7 @@ export default function ConsultScreen() {
               <React.Fragment key={s.id}>
                 <SayBubble text={t(`consult.q.${s.id}`)} />
                 <MeBubble text={answerText(s)} />
-                {i < answered.length - 1 || current ? <SayBubble text={ackText(s, i)} /> : null}
+                {(i < answered.length - 1 || current) && ackText(s) ? <SayBubble text={ackText(s)!} /> : null}
               </React.Fragment>
             ))}
             {current ? (typing ? <TypingBubble /> : (
@@ -219,8 +232,49 @@ function TypingBubble() {
   return <DoctorBubble><Text variant="bodySmall" tone="muted">{t('consult.typing')}</Text></DoctorBubble>;
 }
 
-function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; t: TFn; pitchHz?: number; onAction: (i: RxItem) => void; onRestart: () => void }) {
+/** Splits a paragraph into its first sentence (always shown) and the rest (behind "Neden?"). Only . ? ! end a sentence. */
+function firstSentence(text: string): [string, string] {
+  const m = /^(.+?[.?!])\s+(\S.*)$/s.exec(text);
+  return m ? [m[1], m[2]] : [text, ''];
+}
+
+/** One treatment step: number, title, a one-sentence instruction; the explanation opens on demand. */
+function RxCard({ item, n, t, danger, actionLabel, onAction }: { item: RxItem; n: number; t: TFn; danger: boolean; actionLabel?: string; onAction: () => void }) {
   const { colors, space, radius } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [lead, rest] = firstSentence(tx(t, item.bodyKey, item.params));
+  return (
+    <View style={{ marginLeft: 40, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: danger ? colors.danger : colors.border, padding: space[4], gap: space[2] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
+        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant="caption" tone="primary">{n}</Text>
+        </View>
+        <View style={{ flex: 1, gap: space[1] }}>
+          <Text variant="bodyStrong">{t(item.titleKey)}</Text>
+          {item.minutes && item.minutes >= 10 ? <Chip small tone="primary" label={t('consult.perDay', { n: item.minutes })} /> : null}
+        </View>
+      </View>
+      <Text variant="body">{lead}</Text>
+      {open && rest ? <Text variant="bodySmall" tone="secondary">{rest}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[4] }}>
+        {actionLabel ? (
+          <Pressable accessibilityRole="button" onPress={onAction} style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[1], opacity: pressed ? 0.7 : 1 })}>
+            <Text variant="bodySmall" tone="primary" style={{ fontWeight: '600' }}>{actionLabel}</Text>
+            <ArrowRight size={16} color={colors.primary} />
+          </Pressable>
+        ) : null}
+        {rest ? (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text variant="bodySmall" tone="secondary" style={{ textDecorationLine: 'underline' }}>{t(open ? 'consult.less' : 'consult.more')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; t: TFn; pitchHz?: number; onAction: (i: RxItem) => void; onRestart: () => void }) {
+  const { colors, space } = useTheme();
   const actionLabel: Record<NonNullable<RxItem['action']>, string> = {
     pitch: 'consult.action.pitch', sound: 'consult.action.sound', crisis: 'consult.action.crisis', hearing: 'consult.action.hearing', mood: 'consult.action.mood',
   };
@@ -238,24 +292,10 @@ function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; 
       )}
       <SayBubble text={t(plan.blocked ? 'consult.result.urgent' : 'consult.result.planIntro')} />
       {plan.items.map((item, i) => (
-        <View key={`${item.titleKey}-${i}`} style={{ marginLeft: 40, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: i === 0 && plan.blocked ? colors.danger : colors.border, padding: space[4], gap: space[2] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Text variant="caption" tone="primary">{i + 1}</Text>
-            </View>
-            <Text variant="bodyStrong" style={{ flex: 1 }}>{t(item.titleKey)}</Text>
-            {item.minutes && item.minutes >= 10 ? <Chip small tone="primary" label={t('consult.perDay', { n: item.minutes })} /> : null}
-          </View>
-          <Text variant="bodySmall" tone="secondary">{tx(t, item.bodyKey, item.params)}</Text>
-          {item.action ? (
-            <Pressable accessibilityRole="button" onPress={() => onAction(item)} style={({ pressed }) => ({ minHeight: 40, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: space[1], opacity: pressed ? 0.7 : 1 })}>
-              <Text variant="bodySmall" tone="primary" style={{ fontWeight: '600' }}>{t(actionLabel[item.action])}</Text>
-              <ArrowRight size={16} color={colors.primary} />
-            </Pressable>
-          ) : null}
-        </View>
+        <RxCard key={`${item.titleKey}-${i}`} item={item} n={i + 1} t={t} danger={i === 0 && plan.blocked}
+          // pitch and sound are the footer's main button: no second copy inside the card
+          actionLabel={item.action && item.action !== 'pitch' && item.action !== 'sound' ? t(actionLabel[item.action]) : undefined} onAction={() => onAction(item)} />
       ))}
-      <Text variant="caption" tone="muted" center>{t('consult.result.disclaimer')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space[4] }}>
         <Pressable accessibilityRole="button" onPress={() => router.push('/assess/results')} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text variant="bodySmall" tone="primary" style={{ textDecorationLine: 'underline' }}>{t('consult.result.details')}</Text>

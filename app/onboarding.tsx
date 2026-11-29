@@ -44,7 +44,12 @@ export default function Onboarding() {
   );
 
   return (
-    <Screen footer={<Button title={t('onb.start')} icon={<ArrowRight size={18} color={colors.onPrimary} />} disabled={!consent} onPress={start} accessibilityLabel={t('onb.start.a11y')} />}>
+    <Screen footer={(
+      <View style={{ gap: space[1] }}>
+        {consent ? null : <Text variant="bodySmall" tone="secondary" center>{t('onb.consent.hint')}</Text>}
+        <Button title={t('onb.start')} icon={<ArrowRight size={18} color={consent ? colors.onPrimary : colors.textMuted} />} disabled={!consent} onPress={start} accessibilityLabel={t('onb.start.a11y')} />
+      </View>
+    )}>
       <View style={{ paddingTop: insets.top, flexDirection: 'row', justifyContent: 'flex-end' }}>
         <View style={{ width: 168 }}>
           <Segmented options={[{ value: 'tr', label: 'Türkçe' }, { value: 'en', label: 'English' }]} value={locale} onChange={setLocale} accessibilityLabel={t('onb.consent.language')} />

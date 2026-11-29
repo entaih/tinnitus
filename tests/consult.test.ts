@@ -1,71 +1,113 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, emergencyAnswer, soundRx, type ConsultAnswers } from '../src/clinical/consult.ts';
-import { buildProfile } from '../src/clinical/engine.ts';
+import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, emergencyAnswer, programSoundOf, soundRx, type ConsultAnswers } from '../src/clinical/consult.ts';
+import { buildProfile, computeTriage } from '../src/clinical/engine.ts';
+import { diagnose } from '../src/clinical/diagnosis.ts';
 import { generateProgram } from '../src/clinical/program.ts';
 import type { Assessment } from '../src/clinical/types.ts';
 
-const base: ConsultAnswers = { safety: ['none'], side: ['both'], onset: ['1to5y'], sound: ['tonal'], clues: ['none'], impact: ['2'], mood: ['no'] };
+const base: ConsultAnswers = { safety: ['none'], side: ['both'], onset: ['gt1y'], sound: ['tonal'], ear: ['none'], body: ['none'], impact: ['2'], mood: ['no'] };
 const asAssessment = (ans: ConsultAnswers, extra: Partial<Assessment> = {}): Assessment => {
   const r = consultToRecord(ans, new Date('2026-11-29T10:00:00Z'));
   return { id: 'c', date: '2026-11-29', questionnaires: [], redFlags: r.redFlags, history: r.history, causeAnswers: r.causeAnswers, quick: r.quick, ...extra };
 };
+const pitch = (hz: number, conf: 'high' | 'medium' | 'low' = 'high') => ({ psycho: { date: '2026-11-29', pitchHz: hz, pitchConfidence: conf } });
 
-test('C1 seven questions, one minute: every step has options and the consultation stops on an emergency answer', () => {
-  assert.equal(CONSULT_STEPS.length, 7);
-  assert.equal(consultSteps({ safety: ['selfHarm'] }).length, 1);
+test('C1 eight short questions; the consultation stops on an emergency answer (not on pulsatile)', () => {
+  assert.equal(CONSULT_STEPS.length, 8);
+  assert.equal(consultSteps({ safety: ['neuro'] }).length, 1);
   assert.ok(emergencyAnswer({ safety: ['suddenHL'] }));
+  assert.ok(!emergencyAnswer({ safety: ['pulsatile'] }));
   assert.ok(!emergencyAnswer({ safety: ['otorrhoea'] }));
 });
 
-test('C2 noise + high ringing → noise-related cause, pitch match first, then notched therapy tuned to the pitch', () => {
-  const a = asAssessment({ ...base, clues: ['noise', 'hearing'] });
+test('C2 noise + high ringing → noise-related cause, pitch first, then notched only with a high-confidence pitch', () => {
+  const a = asAssessment({ ...base, ear: ['noise'] });
   const plan = consultPlan(a);
   assert.equal(plan.causeId, 'noiseCochlear');
   assert.equal(plan.blocked, false);
   assert.ok(plan.sound.needsPitch);
   assert.ok(plan.items.some((i) => i.action === 'pitch'));
-  const tuned = consultPlan({ ...a, psycho: { date: '2026-11-29', pitchHz: 6000, pitchConfidence: 'high' } });
-  assert.equal(tuned.sound.needsPitch, false);
+  const tuned = consultPlan({ ...a, ...pitch(6000) });
   assert.equal(tuned.sound.preset, 'notched');
-  assert.equal(tuned.sound.pitchHz, 6000);
-  // tunedFromStart: notched sound from week 1 instead of week 3.
-  const prog = generateProgram(buildProfile({ ...a, psycho: { date: '2026-11-29', pitchHz: 6000 } }), { minutesPerDay: 15, style: 'cbt', pitchHz: 6000, tunedFromStart: true });
+  assert.equal(programSoundOf(tuned), 'notched');
+  assert.equal(consultPlan({ ...a, ...pitch(6000, 'medium') }).sound.preset, 'enrichment', 'medium confidence → tuned enrichment');
+  // the programme follows the consultation's prescription, from week 1
+  const prog = generateProgram(buildProfile({ ...a, ...pitch(6000) }), { minutesPerDay: 15, style: 'cbt', pitchHz: 6000, tunedFromStart: true, soundPreset: 'notched' });
   assert.equal(prog.notchHz, 6000);
   assert.ok(prog.weeks[0].days.some((d) => d.tasks.some((x) => x.id === 'sound.notched')));
+  const plain = generateProgram(buildProfile({ ...a, ...pitch(6000, 'medium') }), { minutesPerDay: 15, style: 'cbt', pitchHz: 6000, tunedFromStart: true, soundPreset: 'enrichment' });
+  assert.equal(plain.notchHz, undefined);
 });
 
-test('C3 sound prescription follows the tinnitus: hyperacusis → graded exposure, pulsatile → masking, low pitch confidence → untuned', () => {
-  const hyper = asAssessment({ ...base, clues: ['soundSensitive'] });
+test('C3 sound prescription: avoidance → graded exposure, pulsatile → masking, hissing/hearing loss/hearing aid → enrichment', () => {
+  const hyper = asAssessment({ ...base, body: ['soundAvoid'] });
   assert.equal(soundRx(hyper, buildProfile(hyper)).preset, 'hyperacusis');
-  const puls = asAssessment({ ...base, sound: ['pulsatile'] });
+  const puls = asAssessment({ ...base, safety: ['pulsatile'] });
   assert.equal(soundRx(puls, buildProfile(puls)).preset, 'enrichment');
-  const low = asAssessment(base, { psycho: { date: '2026-11-29', pitchHz: 4000, pitchConfidence: 'low' } });
-  assert.equal(soundRx(low, buildProfile(low)).preset, 'enrichment');
+  const hiss = asAssessment({ ...base, sound: ['hissing'] }, pitch(5000));
+  assert.equal(soundRx(hiss, buildProfile(hiss)).preset, 'enrichment');
+  assert.equal(soundRx(hiss, buildProfile(hiss)).pitchHz, 5000, 'tuned to the pitch');
+  const loss = asAssessment({ ...base, ear: ['hearing'] }, pitch(4000));
+  assert.equal(soundRx(loss, buildProfile(loss)).preset, 'enrichment');
+  const aid = asAssessment({ ...base, ear: ['hearingAid'] });
+  assert.equal(soundRx(aid, buildProfile(aid)).whyKey, 'consult.sound.why.aid');
+  const high = asAssessment(base, pitch(11000));
+  assert.equal(soundRx(high, buildProfile(high)).whyKey, 'consult.sound.why.tooHigh');
 });
 
-test('C4 emergency answers block the programme and keep the referral first', () => {
+test('C4 emergencies block the programme; a sudden hearing loss still gets its time-window message', () => {
   const plan = consultPlan(asAssessment({ safety: ['suddenHL'] }));
   assert.ok(plan.blocked);
   assert.equal(plan.referral?.when, 'h24');
   assert.equal(plan.items[0].titleKey, 'consult.rx.doctor.title');
-  const harm = consultPlan(asAssessment({ safety: ['selfHarm'] }));
+  assert.ok(plan.items.some((i) => i.bodyKey === 'consult.rx.cause.ssnhl'));
+  const harm = consultPlan(asAssessment({ ...base, mood: ['selfHarm'] }));
+  assert.ok(harm.blocked);
   assert.equal(harm.items[0].action, 'crisis');
 });
 
-test('C5 impact stands in for the THI band; jaw/neck clues add the somatic add-on; a THI always wins', () => {
-  const a = asAssessment({ ...base, impact: ['3'], clues: ['jawNeckMoves', 'jawNeckPain', 'sleep'] });
+test('C5 ENT: new one-sided tinnitus with fullness → possible sudden hearing loss (24 h), not a routine visit', () => {
+  const a = asAssessment({ ...base, side: ['left'], onset: ['lt1m'], ear: ['fullness'] });
+  assert.ok(computeTriage(a).reasons.includes('triage.possibleSSNHL'));
+  const plan = consultPlan(a);
+  assert.ok(plan.blocked);
+  assert.equal(plan.referral?.when, 'h24');
+  // the same picture after a year is not urgent
+  const old = asAssessment({ ...base, side: ['left'], onset: ['gt1y'], ear: ['fullness'] });
+  assert.ok(!computeTriage(old).reasons.includes('triage.possibleSSNHL'));
+});
+
+test('C6 ENT: pulsatile → ENT within 2 weeks; one-sided + hearing difficulty is not a "nerve" diagnosis without an audiogram', () => {
+  const puls = consultPlan(asAssessment({ ...base, safety: ['pulsatile'] }));
+  assert.equal(puls.referral?.when, 'w2');
+  const uni = asAssessment({ ...base, side: ['right'], ear: ['hearing'] });
+  assert.notEqual(diagnose(uni).primary?.id, 'retrocochlear');
+  assert.ok(diagnose(uni).differentials.some((x) => x.id === 'retrocochlear'));
+});
+
+test('C7 ENT: fullness + hearing difficulty without vertigo attacks is not Ménière; with attacks and no audiogram it is at most moderate', () => {
+  const noAttacks = asAssessment({ ...base, ear: ['fullness', 'hearing'] });
+  assert.ok(!computeTriage(noAttacks).reasons.includes('triage.meniere'));
+  const attacks = asAssessment({ ...base, sound: ['roaring'], side: ['left'], ear: ['fullness', 'hearing'], body: ['vertigoAttacks'] });
+  const d = diagnose(attacks);
+  const m = [d.primary, ...d.differentials].find((x) => x?.id === 'meniere');
+  assert.ok(m && m.certainty !== 'high');
+});
+
+test('C8 impact stands in for the THI band; jaw/neck clues add the somatic add-on; a THI always wins', () => {
+  const a = asAssessment({ ...base, impact: ['3'], body: ['jawMoves', 'jawPain', 'sleep'] });
   const p = buildProfile(a);
   assert.equal(p.severityBand, 'severe');
   assert.ok(p.drivers.includes('distress') && p.drivers.includes('somatic') && p.drivers.includes('insomnia'));
   const plan = consultPlan(a);
-  assert.ok(['somaticCervical', 'somaticTmd'].includes(plan.causeId));
+  assert.equal(plan.causeId, 'somaticTmd');
   assert.ok(plan.items.some((i) => i.titleKey === 'consult.rx.somatic.title'));
   const withThi = buildProfile({ ...a, questionnaires: [{ id: 'THI', date: '2026-11-29', answers: Array(25).fill(0), total: 0 }] });
   assert.notEqual(withThi.severityBand, 'severe');
 });
 
-test('C6 an unbearable impact raises the referral to two weeks (ENT + psychological support)', () => {
+test('C9 an unbearable impact raises the referral to two weeks without blocking treatment', () => {
   const plan = consultPlan(asAssessment({ ...base, impact: ['4'] }));
   assert.ok(plan.profile.triageReasons.includes('triage.severeDistress'));
   assert.equal(plan.blocked, false);

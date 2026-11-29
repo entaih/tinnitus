@@ -337,7 +337,7 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
         <Card>
           <VolumeSlider label={t('player.volume')} value={eng.master} onChange={(v) => mixer.setMaster(v)} cap={maxVolume} />
           {presetName === 'enrichment' || presetName === 'notched' ? (
-            <Text variant="bodySmall" tone="secondary">{mp.value != null ? t('player.mixingHint', { pct: Math.round(mp.value * 100) }) : t('player.mixingMissing')}</Text>
+            mp.value != null ? <Text variant="bodySmall" tone="secondary">{t('player.mixingHint', { pct: Math.round(mp.value * 100) })}</Text> : null
           ) : null}
           {presetName === 'enrichment' && tunedLayerOn && tune.hz ? <Text variant="caption" tone="secondary">{t('sound.tuned.hint')}</Text> : null}
           {presetName === 'enrichment' && tune.reason === 'override' ? (

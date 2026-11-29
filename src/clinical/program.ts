@@ -32,6 +32,11 @@ export interface ProgramPrefs {
   hqDone?: boolean;
   /** v1.1 consultation: frequency-tuned (notched) sound from week 1 once the pitch is matched (default: from week 3). */
   tunedFromStart?: boolean;
+  /**
+   * Round 1 (audiologist): the consultation's sound prescription is the single source of truth when present —
+   * 'notched' only for a tonal, high-confidence pitch without hearing loss; otherwise enrichment (tuned in the player).
+   */
+  soundPreset?: 'notched' | 'enrichment';
 }
 
 export type Dose = 'full' | 'light';
@@ -239,7 +244,7 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
   const hyperActive = hyper && activeAddOns.includes('hyper');
   const cbtiActive = activeAddOns.includes('cbti');
   const cbtiWeeks = profile.flags?.osaSuspect ? CBTI_WEEKS_OSA : CBTI_WEEKS;
-  const notchedExperimental = tonal && activeAddOns.length < 2 && !hyper;
+  const notchedExperimental = prefs.soundPreset ? prefs.soundPreset === 'notched' && !!prefs.pitchHz && !hyper : tonal && activeAddOns.length < 2 && !hyper;
   const soundEnrichmentOn = !hyperActive && (!severe || prefs.riPositive !== false);
   const edu = hyperActive ? ['edu.hyperacusis', ...EDU_DRIP] : EDU_DRIP;
 
@@ -348,8 +353,10 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
       if (hyperActive) {
         if (!firstDay) background.push(task('hyper.exposure', { minutes: hyperExposureMinutes(w) }));
       } else if (soundEnrichmentOn) {
-        const target = prefs.riPositive ? 120 : 60;
-        if (w <= 8 || day % 2 === 0) background.push(task(notchedExperimental && (w >= 3 || prefs.tunedFromStart) ? 'sound.notched' : 'sound.enrichment', { minutes: w > 8 ? 30 : target }));
+        const notchedNow = notchedExperimental && (w >= 3 || !!prefs.tunedFromStart);
+        // A positive RI predicts benefit from masking/enrichment, not from notched sound (audiologist, round 1): 120 min only for enrichment.
+        const target = prefs.riPositive && !notchedNow ? 120 : 60;
+        if (w <= 8 || day % 2 === 0) background.push(task(notchedNow ? 'sound.notched' : 'sound.enrichment', { minutes: w > 8 ? 30 : target }));
       }
       // 7. Sleep sound add-on (the sleep diary is folded into the check-in since sprint 2); then the extras.
       if (cbtiActive && w >= 2) background.unshift(task('sleep.sound'));
@@ -379,7 +386,8 @@ export function generateProgram(profile: Profile, prefs: ProgramPrefs, startDate
   return {
     id: `${Date.now().toString(36)}`,
     createdAt: new Date().toISOString(),
-    startDate: startDate.toISOString().slice(0, 10),
+    // Local calendar date (UTC slicing moved the start one day back for programmes created 00:00–03:00 in Türkiye).
+    startDate: localDateISO(startDate),
     weeks,
     arm,
     notchHz,

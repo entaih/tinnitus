@@ -54,7 +54,7 @@ export function extractFeatures(a: Assessment): Features {
     suddenHL: !!rf?.suddenHearingLoss, rapidWorsening: !!rf?.rapidWorsening, unilateral, bilateral: h?.side === 'both' || h?.side === 'head',
     asymmetry: a.hearing?.mode !== 'both' && hearingAsymmetry(a), pulsatile: !!rf?.pulsatile,
     pulsatileUrgent: !!rf?.pulsatile && (!!rf.pulsatileHeadacheVisual || !!rf.pulsatileNewUnilateral),
-    vertigoAttacks: !!rf?.menierePattern || !!q.vertigoEpisodes || !!rf?.vertigo, fullness: !!h?.earFullness, fluctuating: !!q.hearingFluctuates,
+    vertigoAttacks: !!rf?.menierePattern || !!q.vertigoEpisodes, fullness: !!h?.earFullness, fluctuating: !!q.hearingFluctuates,
     lowPitch, highPitch, noiseExposure: !!h?.noiseExposure, notch: noiseNotch(a), loudEventOnset: !!q.loudEventOnset, hearingLoss, older,
     ototoxicMeds: !!h?.ototoxicMeds || !!rf?.newOtotoxicDrug || !!q.highDoseMeds,
     somaticModulation: !!h?.somaticModulation, rasstPositive: !!rasst && rasst.total >= 2, somaticTestPositive: ex?.somaticPositive === true,
@@ -84,7 +84,8 @@ export const CRITERIA: Record<CauseId, Criteria> = {
   somaticTmd: { required: [['somaticModulation', 'rasstPositive', 'somaticTestPositive']], supporting: ['jawPain', 'bruxism', 'normalScreen'], contradicting: [] },
   vascular: { required: [['pulsatile']], supporting: ['neckModulates', 'unilateral', 'pulsatileUrgent'], contradicting: [] },
   systemic: { required: [['palpitations', 'highBp']], supporting: ['pulsatile', 'bilateral'], contradicting: [] },
-  retrocochlear: { required: [['unilateral', 'asymmetry']], supporting: ['asymmetry', 'imbalance', 'hearingLoss', 'unilateral'], contradicting: [] },
+  // Round 1 (ENT): 'unilateral' is the entry criterion only — it must not also count as support (two taps gave "high").
+  retrocochlear: { required: [['unilateral', 'asymmetry']], supporting: ['asymmetry', 'imbalance', 'hearingLoss'], contradicting: [] },
   myoclonus: { required: [['clicking', 'objectiveSound']], supporting: ['clicking', 'objectiveSound'], contradicting: [] },
   sscd: { required: [['soundInducedDizzy', 'autophony']], supporting: ['soundInducedDizzy', 'autophony'], contradicting: [] },
   traumaFistula: { required: [['trauma']], supporting: ['fluctuating', 'soundInducedDizzy', 'vertigoAttacks', 'acute'], contradicting: [] },
@@ -137,7 +138,8 @@ export function diagnose(a: Assessment): Diagnosis {
   const f = extractFeatures(a);
   const ranked = rankCauses(a);
   const scoreOf = (id: CauseId) => ranked.find((r) => r.id === id)?.score ?? -99;
-  const entries = (Object.keys(CAUSES) as CauseId[]).map((id) => evaluate(id, f));
+  // Round 1 (ENT): without an audiogram Ménière's can only be "probable" (Lopez-Escamez 2015) — certainty capped at moderate.
+  const entries = (Object.keys(CAUSES) as CauseId[]).map((id) => evaluate(id, f)).map((e) => (e.id === 'meniere' && !a.hearing && e.certainty === 'high' ? { ...e, certainty: 'moderate' as Certainty } : e));
 
   const mechanisms = entries.filter((e) => !e.mustExclude && (e.requiredMet || e.id === 'central') && e.met.length > 0);
   const excludes = entries.filter((e) => e.mustExclude && e.met.length > 0);
@@ -145,7 +147,8 @@ export function diagnose(a: Assessment): Diagnosis {
   mechanisms.sort(byStrength); excludes.sort(byStrength);
 
   // A must-exclude aetiology with HIGH certainty is the primary diagnosis (e.g. sudden SNHL, Ménière with full criteria).
-  const strongExclude = excludes.find((e) => e.certainty === 'high');
+  // Round 1 (ENT): a retrocochlear cause is primary only with a measured asymmetry, never from the history alone.
+  const strongExclude = excludes.find((e) => e.certainty === 'high' && (e.id !== 'retrocochlear' || f.asymmetry));
   let primary: DxEntry | null = strongExclude ?? mechanisms.find((m) => m.id !== 'central' && RANK[m.certainty] >= 2) ?? null;
   if (!primary) {
     const central = entries.find((e) => e.id === 'central')!;

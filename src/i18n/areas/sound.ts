@@ -153,10 +153,10 @@ export const soundStrings = {
     'sound.trial.done.body': 'Hoşunuza gittiyse program bunu her gün sizin için ayarlayacak.',
 
     // --- Headphone check gate on the first sound (Sprint 3 C1) ---
-    'sound.hp.title': 'Kulaklık kontrolü (1 dk)',
-    'sound.hp.body': 'İlk ses için bir kez: sol/sağ kanal ve ortam gürültüsü. Hoparlörle de devam edebilirsiniz.',
-    'sound.hp.go': 'Kontrolü yap',
-    'sound.hp.skip': 'Hoparlörle devam',
+    'sound.hp.title': 'Kulaklığınız varsa takın',
+    'sound.hp.body': 'Yoksa hoparlörden dinleyebilirsiniz; ses zaten çalıyor.',
+    'sound.hp.go': 'Kulaklığı dene (1 dk)',
+    'sound.hp.skip': 'Tamam',
 
     // --- Night timer (Sprint 3 C3) ---
     'player.timer.night': 'Sessiz saat: zamanlayıcı {n} dk (uyku hijyeni). İsterseniz değiştirin.',
@@ -169,10 +169,10 @@ export const soundStrings = {
     'player.a11y.closeSheet': 'Katman listesini kapat',
 
     // --- Mixing point ---
-    'mixing.title': 'Karışma noktası',
-    'mixing.intro1': 'Karışma noktası, dış sesin tinnitusunuzla birbirine karışmaya başladığı düzeydir. Ses zenginleştirme bu noktanın hemen altında yapılır: tinnitus tamamen örtülmez, yalnızca daha az belirgin olur.',
-    'mixing.intro2': 'Pembe gürültüyü çok düşük düzeyden başlatacağız. Sesi yavaşça artırın; tinnitus ile gürültü birbirinden ayırt edilemez olmaya başladığında düğmeye basın. Düzey bir kademe aşağı alınıp kaydedilir.',
-    'mixing.evidence': 'Ses terapisinde etkin bileşen danışmanlık ve alışmadır; ses üreteçleri yardımcı bir araçtır. Plasebo üreteçler gerçek olanlar kadar etkili bulunmuştur.',
+    'mixing.title': 'Ses seviyenizi bulalım',
+    'mixing.intro1': 'Terapi sesiniz çınlamanızı tamamen örtmemeli, onunla karışmaya başlayacak kadar açık olmalı. Bu seviyeyi şimdi birlikte bulalım; 1 dakika sürer.',
+    'mixing.intro2': 'Yumuşak bir ses çok kısık başlayacak. Sesi yavaşça açın; çınlamanızla karışmaya başladığı anda düğmeye basın.',
+    'mixing.evidence': 'Ses terapisi en iyi, her gün düzenli dinlendiğinde ve kısa derslerle birlikte yapıldığında işe yarar.',
     'mixing.current': 'Kayıtlı karışma noktanız: % {pct}',
     'mixing.headphones': 'Sessiz bir ortamda, her zamanki dinleme biçiminizle (kulaklık veya hoparlör) yapın.',
     'mixing.stepLabel': 'Adım {n}',
@@ -437,10 +437,10 @@ export const soundStrings = {
     'sound.trial.done.title': 'Trial finished',
     'sound.trial.done.body': 'If you liked it, the programme will set this up for you every day.',
 
-    'sound.hp.title': 'Headphone check (1 min)',
-    'sound.hp.body': 'Once, before the first sound: left/right channel and room noise. You can also continue on the speaker.',
-    'sound.hp.go': 'Run the check',
-    'sound.hp.skip': 'Continue on the speaker',
+    'sound.hp.title': 'Put on headphones if you have them',
+    'sound.hp.body': 'Otherwise listen on the speaker; the sound is already playing.',
+    'sound.hp.go': 'Test headphones (1 min)',
+    'sound.hp.skip': 'OK',
 
     'player.timer.night': 'Quiet hours: timer {n} min (sleep hygiene). Change it if you like.',
     'sleep.card.timerNight': 'Timer: {n} min',
@@ -450,10 +450,10 @@ export const soundStrings = {
     'player.a11y.restoreTune': 'Back to auto-tune',
     'player.a11y.closeSheet': 'Close the layer list',
 
-    'mixing.title': 'Mixing point',
-    'mixing.intro1': 'The mixing point is the level at which an outside sound starts to blend with your tinnitus. Sound enrichment sits just below it: the tinnitus is not covered, only made less prominent.',
-    'mixing.intro2': 'We will start pink noise at a very low level. Raise it slowly; when tinnitus and noise begin to blend into one, press the button. The level is stepped down one notch and saved.',
-    'mixing.evidence': 'In sound therapy the active ingredient is counselling and habituation; sound generators are an adjunct. Placebo generators worked as well as real ones.',
+    'mixing.title': 'Let us find your sound level',
+    'mixing.intro1': 'Your therapy sound should not cover your tinnitus completely; it should be just loud enough to start blending with it. Let us find that level now; it takes 1 minute.',
+    'mixing.intro2': 'A soft sound starts very quietly. Turn it up slowly; press the button as soon as it starts to blend with your tinnitus.',
+    'mixing.evidence': 'Sound therapy works best when you listen every day and combine it with the short lessons.',
     'mixing.current': 'Saved mixing point: {pct} %',
     'mixing.headphones': 'Do this in a quiet room, the way you usually listen (headphones or speaker).',
     'mixing.stepLabel': 'Step {n}',

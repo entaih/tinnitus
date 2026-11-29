@@ -1,10 +1,11 @@
 /**
- * "Tinnitus Doktoru" consultation (v1.1): a short, doctor-style interview (7 taps) that is enough for the existing
- * engine to estimate the likely cause and to prescribe a personal treatment right away.
+ * "Tinnitus Doktoru" consultation (v1.1): a short, doctor-style interview (8 taps) that is enough for the existing
+ * engine to estimate the likely cause and to propose a personal treatment right away.
  *
  * The answers are written into the same data model the long assessment uses (RedFlags, CaseHistory, causeAnswers),
- * plus `Assessment.quick` (impact 1–4 and a one-item mood screen) which stands in for the THI until the user takes it.
- * Nothing here is a diagnosis: the result is a preliminary estimate; the referral line names who confirms it.
+ * plus `Assessment.quick` (impact 1–4, a one-item mood screen, onset within the last month) which stands in for the THI
+ * until the user takes it. Nothing here is a diagnosis: the result is a preliminary estimate; the referral line names
+ * who confirms it.
  */
 import type { Assessment, CaseHistory, Character, Onset, Profile, RedFlags, Side } from './types';
 import { buildProfile, computeTriage } from './engine';
@@ -16,21 +17,27 @@ import { topReferral } from './journey';
 // Questions
 // ---------------------------------------------------------------------------------------------------------------------
 
-export type ConsultStepId = 'safety' | 'side' | 'onset' | 'sound' | 'clues' | 'impact' | 'mood';
+export type ConsultStepId = 'safety' | 'side' | 'onset' | 'sound' | 'ear' | 'body' | 'impact' | 'mood';
 
-export interface ConsultStep { id: ConsultStepId; multi: boolean; options: string[]; /** multi-select option that clears the others */ none?: string }
+export interface ConsultStep { id: ConsultStepId; multi: boolean; options: string[]; /** multi-select option that answers "none of these" in one tap */ none?: string }
 
-export const SAFETY_OPTIONS = ['suddenHL', 'vertigo', 'neuro', 'otorrhoea', 'trauma', 'selfHarm'] as const;
-export const CLUE_OPTIONS = ['noise', 'hearing', 'fullness', 'vertigoAttacks', 'jawNeckMoves', 'jawNeckPain', 'soundSensitive', 'sleep', 'stress', 'meds', 'age60', 'testedBefore'] as const;
+/** Round 1 (ENT): pulsatile moved here from the sound question (a pulsing roar was answered as "roaring"); self-harm moved to the mood question. */
+export const SAFETY_OPTIONS = ['suddenHL', 'vertigo', 'neuro', 'pulsatile', 'otorrhoea', 'trauma'] as const;
+/** Ear clues (round 1: hearing-aid use, blocked after a cold/flight and autophony replace "tested before" and "stress"). */
+export const EAR_OPTIONS = ['hearing', 'hearingAid', 'fullness', 'blockedAfterCold', 'autophony', 'noise'] as const;
+/** Body clues (round 1: jaw and neck asked apart; sound sensitivity only when it makes the user avoid places or plug the ears). */
+export const BODY_OPTIONS = ['vertigoAttacks', 'jawMoves', 'jawPain', 'neckPain', 'soundAvoid', 'sleep', 'meds', 'age60'] as const;
 
 export const CONSULT_STEPS: ConsultStep[] = [
   { id: 'safety', multi: true, options: [...SAFETY_OPTIONS, 'none'], none: 'none' },
   { id: 'side', multi: false, options: ['left', 'right', 'both', 'head'] },
-  { id: 'onset', multi: false, options: ['lt3m', '3to12m', '1to5y', 'gt5y'] },
-  { id: 'sound', multi: false, options: ['tonal', 'hissing', 'buzzing', 'roaring', 'pulsatile', 'clicking'] },
-  { id: 'clues', multi: true, options: [...CLUE_OPTIONS, 'none'], none: 'none' },
+  // Round 1 (ENT): the first month is split out — a new one-sided tinnitus with fullness/hearing drop is a possible sudden hearing loss.
+  { id: 'onset', multi: false, options: ['lt1m', '1to3m', '3to12m', 'gt1y'] },
+  { id: 'sound', multi: false, options: ['tonal', 'hissing', 'buzzing', 'roaring', 'clicking'] },
+  { id: 'ear', multi: true, options: [...EAR_OPTIONS, 'none'], none: 'none' },
+  { id: 'body', multi: true, options: [...BODY_OPTIONS, 'none'], none: 'none' },
   { id: 'impact', multi: false, options: ['1', '2', '3', '4'] },
-  { id: 'mood', multi: false, options: ['no', 'yes'] },
+  { id: 'mood', multi: false, options: ['no', 'yes', 'selfHarm'] },
 ];
 
 export type ConsultAnswers = Partial<Record<ConsultStepId, string[]>>;
@@ -48,7 +55,7 @@ export function consultSteps(a: ConsultAnswers): ConsultStep[] {
 
 /** Answers that mean "see a doctor today / within 24 h": the interview stops there. */
 export function emergencyAnswer(a: ConsultAnswers): boolean {
-  return ['selfHarm', 'neuro', 'vertigo', 'suddenHL'].some((v) => has(a, 'safety', v));
+  return ['neuro', 'vertigo', 'suddenHL'].some((v) => has(a, 'safety', v));
 }
 
 export interface ConsultRecord {
@@ -59,17 +66,19 @@ export interface ConsultRecord {
   quick: NonNullable<Assessment['quick']>;
 }
 
-/** Maps the seven answers onto the shared data model. */
+/** Maps the answers onto the shared data model. */
 export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRecord {
   const sideRaw = one(a, 'side');
   const side: Side = sideRaw === 'left' || sideRaw === 'right' || sideRaw === 'head' ? sideRaw : 'both';
   const onsetRaw = one(a, 'onset');
-  const onset: Onset = onsetRaw === 'lt3m' || onsetRaw === '3to12m' || onsetRaw === 'gt5y' ? onsetRaw : '1to5y';
+  const onset: Onset = onsetRaw === 'lt1m' || onsetRaw === '1to3m' ? 'lt3m' : onsetRaw === '3to12m' ? '3to12m' : '1to5y';
   const soundRaw = one(a, 'sound');
-  const pulsatile = soundRaw === 'pulsatile';
-  const character: Character = soundRaw === 'tonal' || soundRaw === 'hissing' || soundRaw === 'buzzing' || soundRaw === 'roaring' || soundRaw === 'clicking' ? soundRaw : pulsatile ? 'roaring' : 'tonal';
-  const c = (v: string) => has(a, 'clues', v);
+  const pulsatile = has(a, 'safety', 'pulsatile');
+  const character: Character = soundRaw === 'tonal' || soundRaw === 'hissing' || soundRaw === 'buzzing' || soundRaw === 'roaring' || soundRaw === 'clicking' ? soundRaw : 'tonal';
+  const e = (v: string) => has(a, 'ear', v);
+  const b = (v: string) => has(a, 'body', v);
   const unilateral = side === 'left' || side === 'right';
+  const moodRaw = one(a, 'mood');
   const redFlags: RedFlags = {
     suddenHearingLoss: has(a, 'safety', 'suddenHL'),
     unilateralSymptoms: unilateral,
@@ -78,24 +87,24 @@ export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRec
     neuroSigns: has(a, 'safety', 'neuro'),
     otorrhoeaOrPain: has(a, 'safety', 'otorrhoea'),
     headTrauma: has(a, 'safety', 'trauma'),
-    selfHarm: has(a, 'safety', 'selfHarm'),
+    selfHarm: moodRaw === 'selfHarm',
     ...(pulsatile && unilateral && onset === 'lt3m' ? { pulsatileNewUnilateral: true } : {}),
-    ...(c('vertigoAttacks') && (c('fullness') || c('hearing')) ? { menierePattern: true } : {}),
+    ...(b('vertigoAttacks') && (e('fullness') || e('hearing')) ? { menierePattern: true } : {}),
   };
   const history: CaseHistory | undefined = !a.side?.length ? undefined : {
     side, onset, pattern: pulsatile ? 'pulsatile' : 'constant', character,
-    noiseExposure: c('noise'), hearingDifficulty: c('hearing'), soundSensitivity: c('soundSensitive'),
-    somaticModulation: c('jawNeckMoves'), neckOrJawPain: c('jawNeckPain'), ototoxicMeds: c('meds'), earFullness: c('fullness'),
-    sleepProblem: c('sleep'), stressWorsens: c('stress'), priorAudiometry: c('testedBefore'),
+    noiseExposure: e('noise'), hearingDifficulty: e('hearing') || e('hearingAid'), soundSensitivity: b('soundAvoid'),
+    somaticModulation: b('jawMoves'), neckOrJawPain: b('jawPain') || b('neckPain'), ototoxicMeds: b('meds'), earFullness: e('fullness'),
+    sleepProblem: b('sleep'), stressWorsens: false, priorAudiometry: e('hearingAid'), hearingAidUser: e('hearingAid'),
   };
   // Every key the consultation decides is written (true or false) so a newer consultation overrides an older answer.
   const causeAnswers: Record<string, boolean> = {
-    ageOver60: c('age60'), vertigoEpisodes: c('vertigoAttacks'), jawPainClick: c('jawNeckPain'), neckPainTrauma: c('jawNeckPain'),
-    clicking: soundRaw === 'clicking', loudEventOnset: c('noise') && onset === 'lt3m',
+    ageOver60: b('age60'), vertigoEpisodes: b('vertigoAttacks'), jawPainClick: b('jawPain'), neckPainTrauma: b('neckPain'),
+    clicking: soundRaw === 'clicking', loudEventOnset: e('noise') && onset === 'lt3m', blockedAfterCold: e('blockedAfterCold'), autophony: e('autophony'),
   };
   const impactN = Number(one(a, 'impact'));
   const severity = (impactN >= 1 && impactN <= 4 ? impactN : 2) as 1 | 2 | 3 | 4;
-  return { redFlags, history, causeAnswers, quick: { date: now.toISOString(), severity, mood: one(a, 'mood') === 'yes' } };
+  return { redFlags, history, causeAnswers, quick: { date: now.toISOString(), severity, mood: !!moodRaw && moodRaw !== 'no', recent: onsetRaw === 'lt1m' } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -114,24 +123,30 @@ export interface SoundRx {
 
 const TONAL_MAX_HZ = 8000;
 
+/**
+ * Sound prescription (round 1, audiologist): notched sound only for a TONAL tinnitus with a high-confidence pitch ≤ 8 kHz
+ * and no hearing loss / hearing aid (a notch in a region the user cannot hear does little); hissing or a less certain
+ * pitch gets enrichment tuned to the pitch; hearing-aid users are pointed to their device's sound generator.
+ */
 export function soundRx(a: Assessment, profile: Profile): SoundRx {
   const h = a.history;
   const pitch = a.psycho?.pitchHz;
   const pulsatile = h?.pattern === 'pulsatile' || !!a.redFlags?.pulsatile;
   if (pulsatile || h?.character === 'clicking') return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.mask' };
   if (profile.drivers.includes('hyperacusis')) return { preset: 'hyperacusis', needsPitch: false, whyKey: 'consult.sound.why.hyper' };
-  const tonal = h?.character === 'tonal' || h?.character === 'hissing';
-  if (tonal) {
-    if (pitch == null) return { preset: 'notched', needsPitch: true, whyKey: 'consult.sound.why.findPitch' };
-    if (a.psycho?.pitchConfidence === 'low') return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.enrichment' };
-    if (pitch <= TONAL_MAX_HZ) return { preset: 'notched', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.notched' };
-    return { preset: 'enrichment', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.tooHigh' };
-  }
-  return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.enrichment' };
+  if (h?.hearingAidUser) return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.aid' };
+  const pitched = h?.character === 'tonal' || h?.character === 'hissing';
+  if (!pitched) return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.enrichment' };
+  const notchCandidate = h?.character === 'tonal' && !profile.drivers.includes('hearingLoss');
+  if (pitch == null) return { preset: notchCandidate ? 'notched' : 'enrichment', needsPitch: true, whyKey: 'consult.sound.why.findPitch' };
+  if (pitch > TONAL_MAX_HZ) return { preset: 'enrichment', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.tooHigh' };
+  if (notchCandidate && a.psycho?.pitchConfidence === 'high') return { preset: 'notched', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.notched' };
+  const tuned = a.psycho?.pitchConfidence !== 'low';
+  return { preset: 'enrichment', needsPitch: false, ...(tuned ? { pitchHz: Math.round(pitch) } : {}), whyKey: tuned ? 'consult.sound.why.tuned' : 'consult.sound.why.enrichment' };
 }
 
 export interface RxItem {
-  /** i18n key of the title; `bodyKey` the one-paragraph "what and why" */
+  /** i18n key of the title; `bodyKey` the one-paragraph "what and why" (its first sentence is the instruction) */
   titleKey: string;
   bodyKey: string;
   params?: Record<string, string | number>;
@@ -156,7 +171,9 @@ export interface ConsultPlan {
 }
 
 const DOCTOR_WHEN: Record<string, string> = { now: 'consult.when.now', h24: 'consult.when.h24', w2: 'consult.when.w2', routine: 'consult.when.routine' };
-const HARD_BLOCK = ['triage.selfHarm', 'triage.neuro', 'triage.vertigo', 'triage.suddenHL'];
+const HARD_BLOCK = ['triage.selfHarm', 'triage.neuro', 'triage.vertigo', 'triage.suddenHL', 'triage.possibleSSNHL'];
+/** Causes whose own treatment text already sends the user to a hearing test (no separate hearing item). */
+const HEARING_IN_CAUSE: CauseId[] = ['noiseCochlear', 'presbycusis', 'otosclerosis', 'retrocochlear', 'ssnhl'];
 
 /** The doctor's plan: likely cause, who confirms it and how soon, and the treatment items in the order to do them. */
 export function consultPlan(a: Assessment): ConsultPlan {
@@ -169,29 +186,53 @@ export function consultPlan(a: Assessment): ConsultPlan {
   const sound = soundRx(a, profile);
   const items: RxItem[] = [];
   const d = profile.drivers;
+  const certainty = dx.primary?.certainty ?? 'low';
 
   if (tri.reasons.includes('triage.selfHarm')) items.push({ titleKey: 'consult.rx.crisis.title', bodyKey: 'consult.rx.crisis.body', action: 'crisis' });
   // 1. Who confirms the cause (always one line; urgent ones first).
   const who = ref?.who ?? CAUSES[causeId].who;
   const whenKey = ref ? DOCTOR_WHEN[ref.when] : 'consult.when.routine';
   items.push({ titleKey: 'consult.rx.doctor.title', bodyKey: 'consult.rx.doctor.body', params: { who: `@${who}`, when: `@${whenKey}` } });
-  if (blocked) return { dx, profile, causeId, certainty: dx.primary?.certainty ?? 'low', referral: ref, blocked, sound, items };
+  const ssnhl = tri.reasons.includes('triage.suddenHL') || tri.reasons.includes('triage.possibleSSNHL');
+  // Round 1 (ENT): the time window of a sudden hearing loss is the one message that must reach a blocked user.
+  if (blocked) {
+    if (ssnhl) items.push({ titleKey: 'consult.rx.cause.title', bodyKey: 'consult.rx.cause.ssnhl' });
+    return { dx, profile, causeId: ssnhl ? 'ssnhl' : causeId, certainty, referral: ref, blocked, sound, items };
+  }
 
   // 2. Cause-specific treatment.
   items.push({ titleKey: 'consult.rx.cause.title', bodyKey: `consult.rx.cause.${causeId}` });
-  // 3. Sound therapy, tuned to the user's own tinnitus when it is tonal.
-  if (sound.needsPitch) items.push({ titleKey: 'consult.rx.pitch.title', bodyKey: 'consult.rx.pitch.body', action: 'pitch', minutes: 3 });
-  if (sound.preset === 'notched' && !sound.needsPitch) items.push({ titleKey: 'consult.rx.notched.title', bodyKey: 'consult.rx.notched.body', params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });
-  else if (sound.preset === 'notched') items.push({ titleKey: 'consult.rx.notched.title', bodyKey: 'consult.rx.notched.pending', minutes: 60 });
-  else if (sound.preset === 'hyperacusis') items.push({ titleKey: 'consult.rx.hyper.title', bodyKey: 'consult.rx.hyper.body', action: 'sound', minutes: 20 });
-  else if (sound.preset === 'enrichment') items.push({ titleKey: 'consult.rx.enrichment.title', bodyKey: sound.pitchHz ? 'consult.rx.enrichment.tuned' : 'consult.rx.enrichment.body', params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });
-  // 4. Driver-specific add-ons.
-  if (d.includes('hearingLoss')) items.push({ titleKey: 'consult.rx.hearing.title', bodyKey: 'consult.rx.hearing.body', action: 'hearing', minutes: 4 });
+  // 3. Hearing first when hearing is down (hearing aids are the guideline treatment, before any sound therapy).
+  const hearingItem: RxItem = { titleKey: 'consult.rx.hearing.title', bodyKey: a.history?.hearingAidUser ? 'consult.rx.hearing.aid' : 'consult.rx.hearing.body', action: 'hearing', minutes: 4 };
+  const oneSided = a.history?.side === 'left' || a.history?.side === 'right';
+  const needsHearing = !HEARING_IN_CAUSE.includes(causeId) && (d.includes('hearingLoss') || oneSided || a.history?.onset !== 'lt3m');
+  if (needsHearing && d.includes('hearingLoss')) items.push(hearingItem);
+  // 4. Sound therapy, tuned to the user's own tinnitus when it has a pitch.
+  if (sound.needsPitch) {
+    items.push({ titleKey: 'consult.rx.pitch.title', bodyKey: 'consult.rx.pitch.body', action: 'pitch', minutes: 3 });
+    items.push({ titleKey: sound.preset === 'notched' ? 'consult.rx.notched.title' : 'consult.rx.enrichment.title', bodyKey: 'consult.rx.notched.pending', minutes: 60 });
+  } else if (sound.preset === 'notched') {
+    items.push({ titleKey: 'consult.rx.notched.title', bodyKey: 'consult.rx.notched.body', params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });
+  } else if (sound.preset === 'hyperacusis') {
+    items.push({ titleKey: 'consult.rx.hyper.title', bodyKey: 'consult.rx.hyper.body', action: 'sound', minutes: 120 });
+  } else if (sound.preset === 'enrichment') {
+    const body = sound.whyKey === 'consult.sound.why.aid' ? 'consult.rx.enrichment.aid'
+      : sound.whyKey === 'consult.sound.why.tooHigh' ? 'consult.rx.enrichment.tooHigh'
+        : sound.pitchHz ? 'consult.rx.enrichment.tuned' : 'consult.rx.enrichment.body';
+    items.push({ titleKey: 'consult.rx.enrichment.title', bodyKey: body, params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });
+  }
+  // 5. Driver-specific add-ons.
+  if (needsHearing && !d.includes('hearingLoss')) items.push(hearingItem);
   if (d.includes('somatic')) items.push({ titleKey: 'consult.rx.somatic.title', bodyKey: 'consult.rx.somatic.body', minutes: 10 });
   if (d.includes('insomnia')) items.push({ titleKey: 'consult.rx.sleep.title', bodyKey: 'consult.rx.sleep.body', minutes: 10 });
   if (a.quick?.mood) items.push({ titleKey: 'consult.rx.mood.title', bodyKey: 'consult.rx.mood.body', action: 'mood', minutes: 1 });
-  // 5. The brain side: CBT is the treatment with the strongest evidence for the distress tinnitus causes.
+  // 6. The brain side: CBT is the treatment with the strongest evidence for the distress tinnitus causes.
   const sev = a.quick?.severity ?? 2;
   items.push({ titleKey: 'consult.rx.cbt.title', bodyKey: sev >= 3 ? 'consult.rx.cbt.bodyStrong' : 'consult.rx.cbt.body', minutes: sev >= 3 ? 15 : 10 });
-  return { dx, profile, causeId, certainty: dx.primary?.certainty ?? 'low', referral: ref, blocked, sound, items };
+  return { dx, profile, causeId, certainty, referral: ref, blocked, sound, items };
+}
+
+/** Programme sound preference derived from the plan (single source of truth for consultation, programme and player). */
+export function programSoundOf(plan: ConsultPlan): 'notched' | 'enrichment' {
+  return plan.sound.preset === 'notched' && !plan.sound.needsPitch ? 'notched' : 'enrichment';
 }

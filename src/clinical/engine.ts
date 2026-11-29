@@ -73,7 +73,7 @@ export function pta4Hl(a: Assessment): number | null {
 
 const TIER_OF_REASON: Record<string, Tier> = {
   'triage.selfHarm': 0, 'triage.neuro': 0, 'triage.vertigo': 0,
-  'triage.suddenHL': 1,
+  'triage.suddenHL': 1, 'triage.possibleSSNHL': 1,
   'triage.rapidWorsening': 2, 'triage.severeDistress': 2, 'triage.pulsatileUrgent': 2, 'triage.mentalHealth': 2,
   'triage.pulsatile': 3, 'triage.unilateral': 3, 'triage.otorrhoea': 3, 'triage.trauma': 3, 'triage.ototoxic': 3,
   'triage.meniere': 3, 'triage.asymmetry': 3, 'triage.objective': 3,
@@ -98,6 +98,8 @@ export function computeTriage(a: Assessment): TriageResult {
   if (rf?.neuroSigns) push('triage.neuro');
   if (rf?.vertigo) push('triage.vertigo');
   if (rf?.suddenHearingLoss) push('triage.suddenHL');
+  // Round 1 (ENT): a new (< 1 month) one-sided tinnitus with fullness or a hearing drop may be an unnoticed sudden hearing loss.
+  if (!rf?.suddenHearingLoss && a.quick?.recent && (h?.side === 'left' || h?.side === 'right') && (h?.earFullness || h?.hearingDifficulty)) push('triage.possibleSSNHL');
   if (rf?.rapidWorsening) push('triage.rapidWorsening');
   if ((thi && thi.total >= 58) || (phq && phq.total >= 20) || (gad && gad.total >= 15) || (!thi && a.quick?.severity === 4)) push('triage.severeDistress');
   if ((phq && phq.total >= 15 && phq.total < 20)) push('triage.mentalHealth');
@@ -110,7 +112,8 @@ export function computeTriage(a: Assessment): TriageResult {
   if (rf?.otorrhoeaOrPain) push('triage.otorrhoea');
   if (rf?.headTrauma) push('triage.trauma');
   if (rf?.newOtotoxicDrug || h?.ototoxicMeds) push('triage.ototoxic');
-  if (rf?.menierePattern || (h?.earFullness && h?.hearingDifficulty)) push('triage.meniere');
+  // Round 1 (ENT): fullness + hearing difficulty alone is far more often wax, fluid or a sudden loss; Ménière needs the attacks.
+  if (rf?.menierePattern || (h?.earFullness && h?.hearingDifficulty && a.causeAnswers?.vertigoEpisodes)) push('triage.meniere');
   if (rf?.objectiveSound) push('triage.objective');
   if (a.hearing?.mode !== 'both' && hearingAsymmetry(a)) push('triage.asymmetry');
   const hl = pta4Hl(a);
