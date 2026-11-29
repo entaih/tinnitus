@@ -71,6 +71,11 @@ export function pta4Hl(a: Assessment): number | null {
   return p == null ? null : toHlEstimate(p);
 }
 
+const DAY_MS = 86_400_000;
+const daysSinceIso = (iso: string) => (Date.now() - new Date(iso).getTime()) / DAY_MS;
+/** Round 3 (ENT): "began within the last month" is only true for 30 days after the consultation that recorded it. */
+export const quickRecent = (a: Assessment) => !!a.quick?.recent && daysSinceIso(a.quick.date) <= 30;
+
 const TIER_OF_REASON: Record<string, Tier> = {
   'triage.selfHarm': 0, 'triage.neuro': 0, 'triage.vertigo': 0,
   'triage.suddenHL': 1, 'triage.possibleSSNHL': 1, 'triage.recentTrauma': 1,
@@ -101,7 +106,7 @@ export function computeTriage(a: Assessment): TriageResult {
   if (rf?.vertigo) push('triage.vertigo');
   if (rf?.suddenHearingLoss) push('triage.suddenHL');
   // Round 1 (ENT): a new (< 1 month) one-sided tinnitus with fullness or a hearing drop may be an unnoticed sudden hearing loss.
-  if (!rf?.suddenHearingLoss && a.quick?.recent && (h?.side === 'left' || h?.side === 'right') && (h?.earFullness || h?.hearingDifficulty)) push('triage.possibleSSNHL');
+  if (!rf?.suddenHearingLoss && quickRecent(a) && (h?.side === 'left' || h?.side === 'right') && (h?.earFullness || h?.hearingDifficulty)) push('triage.possibleSSNHL');
   if (rf?.rapidWorsening) push('triage.rapidWorsening');
   if ((thi && thi.total >= 58) || (phq && phq.total >= 20) || (gad && gad.total >= 15)) push('triage.severeDistress');
   else if (!thi && a.quick?.severity === 4) push('triage.severeDistressQuick');
@@ -120,12 +125,12 @@ export function computeTriage(a: Assessment): TriageResult {
   else if (rf?.headTrauma) push('triage.trauma');
   // Round 2 (ENT): a recent one-sided tinnitus that is not a possible sudden loss still needs ENT + audiology within 2 weeks.
   const oneSided = h?.side === 'left' || h?.side === 'right';
-  if (oneSided && a.quick && !reasons.includes('triage.possibleSSNHL') && !rf?.suddenHearingLoss && h?.onset === 'lt3m' && (a.quick.recent || h.earFullness || h.hearingDifficulty)) push('triage.recentUnilateralHL');
+  if (oneSided && a.quick && !reasons.includes('triage.possibleSSNHL') && !rf?.suddenHearingLoss && h?.onset === 'lt3m' && daysSinceIso(a.quick.date) <= 90 && (quickRecent(a) || h.earFullness || h.hearingDifficulty)) push('triage.recentUnilateralHL');
   if (rf?.newOtotoxicDrug || h?.ototoxicMeds) push('triage.ototoxic');
   // Round 1 (ENT): fullness + hearing difficulty alone is far more often wax, fluid or a sudden loss; Ménière needs the attacks.
   if (rf?.menierePattern || (h?.earFullness && h?.hearingDifficulty && a.causeAnswers?.vertigoEpisodes)) push('triage.meniere');
   if (rf?.objectiveSound) push('triage.objective');
-  if (a.hearing?.mode !== 'both' && hearingAsymmetry(a)) push('triage.asymmetry');
+  if ((a.hearing?.mode !== 'both' && hearingAsymmetry(a)) || a.causeAnswers?.reportedAsymmetry) push('triage.asymmetry');
   const hl = pta4Hl(a);
   if ((hl != null && hl > 25) || h?.hearingDifficulty) push('triage.hearingLoss');
   if (h && h.onset !== 'lt3m' && !a.hearing && !h.priorAudiometry) push('triage.neverTested');

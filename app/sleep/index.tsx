@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BookOpenText, Check, Moon, NotebookPen, Wind } from 'lucide-react-native';
-import { Screen, Text, Card, Row, SectionHeader, EvidenceChip, useCitation } from '@/components';
+import { Screen, Text, Card, Row, SectionHeader, Button, EvidenceChip, useCitation } from '@/components';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
@@ -39,10 +39,9 @@ function SleepHub() {
         <Text variant="h1">{t('sleep.title')}</Text>
         <Text variant="bodySmall" tone="secondary">{t('sleep.subtitle')}</Text>
 
-        <Card onPress={() => router.push({ pathname: '/sound/player', params: { preset: 'sleep' } })} title={t('sleep.card.sound')} right={<Moon size={24} color={colors.primary} />} accessibilityLabel={t('sleep.card.sound')}>
-          <Text variant="bodySmall" tone="secondary">{t('sleep.card.soundDesc')}</Text>
-          {nightNow ? <Text variant="caption" tone="primary">{t('sleep.card.timerNight', { n: NIGHT_SLEEP_TIMER_MINUTES })}</Text> : null}
-        </Card>
+        {/* Round 3 (patients): at night one big button — the sleep sound; everything else below it. */}
+        <Button title={t('sleep.cta.sound')} icon={<Moon size={20} color={colors.onPrimary} />} onPress={() => router.push({ pathname: '/sound/player', params: { preset: 'sleep' } })} />
+        <Text variant="bodySmall" tone="secondary" center>{nightNow ? t('sleep.card.timerNight', { n: NIGHT_SLEEP_TIMER_MINUTES }) : t('sleep.card.soundDesc')}</Text>
         <Card onPress={() => router.push('/exercise/breathing')} title={t('sleep.card.breath')} right={<Wind size={24} color={colors.primary} />} accessibilityLabel={t('sleep.card.breath')}>
           <Text variant="bodySmall" tone="secondary">{t('sleep.card.breathDesc')}</Text>
         </Card>

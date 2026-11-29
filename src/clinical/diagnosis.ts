@@ -27,8 +27,8 @@ export type Certainty = 'high' | 'moderate' | 'low';
 
 export const ICD10: Record<CauseId, string> = {
   noiseCochlear: 'H83.3 + H90.3', presbycusis: 'H91.1', ssnhl: 'H91.2', meniere: 'H81.0', conductive: 'H61.2 / H65 / H69.8',
-  otosclerosis: 'H80', ototoxic: 'H91.0', somaticCervical: 'M53.0 / M54.2', somaticTmd: 'M26.6', vascular: 'H93.A',
-  systemic: 'D64.9 / E05 / I10', retrocochlear: 'D33.3', myoclonus: 'G25.3', sscd: 'H83.8', traumaFistula: 'H83.8 / S09.3', central: 'H93.1',
+  otosclerosis: 'H80', ototoxic: 'H91.0', somaticCervical: 'M53.0 / M54.2', somaticTmd: 'M26.6', vascular: 'H93.1 (pulsatil)',
+  systemic: 'D64.9 / E05 / I10', retrocochlear: 'MR ile dışlanmalı', myoclonus: 'G25.3', sscd: 'H83.8', traumaFistula: 'H83.1', central: 'H93.1',
 };
 
 export type FeatureKey =
@@ -52,7 +52,7 @@ export function extractFeatures(a: Assessment): Features {
   const highPitch = ps?.pitchHz != null ? ps.pitchHz >= 3000 : h?.character === 'tonal' || h?.character === 'hissing';
   return {
     suddenHL: !!rf?.suddenHearingLoss, rapidWorsening: !!rf?.rapidWorsening, unilateral, bilateral: h?.side === 'both' || h?.side === 'head',
-    asymmetry: a.hearing?.mode !== 'both' && hearingAsymmetry(a), pulsatile: !!rf?.pulsatile,
+    asymmetry: (a.hearing?.mode !== 'both' && hearingAsymmetry(a)) || !!q.reportedAsymmetry, pulsatile: !!rf?.pulsatile,
     pulsatileUrgent: !!rf?.pulsatile && (!!rf.pulsatileHeadacheVisual || !!rf.pulsatileNewUnilateral),
     vertigoAttacks: !!rf?.menierePattern || !!q.vertigoEpisodes, fullness: !!h?.earFullness, fluctuating: !!q.hearingFluctuates,
     lowPitch, highPitch, noiseExposure: !!h?.noiseExposure, notch: noiseNotch(a), loudEventOnset: !!q.loudEventOnset, hearingLoss, older,
@@ -77,7 +77,7 @@ export const CRITERIA: Record<CauseId, Criteria> = {
   presbycusis: { required: [['older']], supporting: ['hearingLoss', 'bilateral', 'highPitch', 'chronic'], contradicting: ['suddenHL', 'unilateral'] },
   ssnhl: { required: [['suddenHL']], supporting: ['unilateral', 'acute', 'fullness'], contradicting: [] },
   meniere: { required: [['vertigoAttacks']], supporting: ['fullness', 'fluctuating', 'lowPitch', 'unilateral', 'hearingLoss'], contradicting: [] },
-  conductive: { required: [['blockedAfterCold', 'fullness', 'pressureRelief', 'otorrhoea']], supporting: ['autophony', 'lowPitch', 'pressureRelief', 'blockedAfterCold'], contradicting: ['notch'] },
+  conductive: { required: [['blockedAfterCold', 'fullness', 'pressureRelief', 'otorrhoea']], supporting: ['autophony', 'lowPitch', 'pressureRelief', 'blockedAfterCold'], contradicting: ['notch', 'vertigoAttacks'] },
   // Round 2 (ENT): hearing loss alone is not otosclerosis — it needs a specific clue (paracusis or early family hearing loss).
   otosclerosis: { required: [['hearingLoss'], ['betterInNoise', 'familyEarlyHL']], supporting: ['betterInNoise', 'familyEarlyHL', 'progressiveYoung', 'lowPitch'], contradicting: ['suddenHL', 'older'] },
   ototoxic: { required: [['ototoxicMeds']], supporting: ['bilateral', 'highPitch', 'hearingLoss', 'acute'], contradicting: [] },
@@ -119,7 +119,7 @@ export interface Diagnosis {
 function evaluate(id: CauseId, f: Features): DxEntry {
   const c = CRITERIA[id];
   const requiredMet = c.required.every((group) => group.some((k) => f[k]));
-  const reqMetKeys = c.required.flatMap((g) => g.filter((k) => f[k]));
+  const reqMetKeys = c.required.map((g) => g.find((k) => f[k] && !c.supporting.includes(k)) ?? g.find((k) => f[k])).filter((k): k is FeatureKey => !!k);
   // Round 2 (ENT): a clue that met a required group is not counted again as support (it inflated sscd/myoclonus/conductive).
   const supMet = c.supporting.filter((k) => f[k] && !reqMetKeys.includes(k));
   const missing = c.supporting.filter((k) => !f[k]);
@@ -153,7 +153,12 @@ export function diagnose(a: Assessment): Diagnosis {
 
   // A must-exclude aetiology with HIGH certainty is the primary diagnosis (e.g. sudden SNHL, Ménière with full criteria).
   // Round 1 (ENT): a retrocochlear cause is primary only with a measured asymmetry, never from the history alone.
-  const strongExclude = excludes.find((e) => e.certainty === 'high' && (e.id !== 'retrocochlear' || f.asymmetry));
+  const tri0 = computeTriage(a);
+  const specific = (e: DxEntry) => (e.id === 'ssnhl' && (f.suddenHL || tri0.reasons.includes('triage.possibleSSNHL'))) || (e.id === 'meniere' && !!a.redFlags?.menierePattern) || (e.id === 'vascular' && f.pulsatile);
+  const strongExclude = excludes.find((e) => e.certainty === 'high' && (e.id !== 'retrocochlear' || f.asymmetry))
+    ?? excludes.find((e) => e.certainty === 'moderate' && specific(e))
+    // Round 3 (ENT): a reported sudden loss / possible sudden loss or a pulsatile sound is the primary picture even at low certainty.
+    ?? entries.find((e) => (e.id === 'ssnhl' || e.id === 'vascular') && specific(e));
   let primary: DxEntry | null = strongExclude ?? mechanisms.find((m) => m.id !== 'central' && RANK[m.certainty] >= 2) ?? null;
   if (!primary) {
     const central = entries.find((e) => e.id === 'central')!;
@@ -164,12 +169,12 @@ export function diagnose(a: Assessment): Diagnosis {
   const differentials = excludes.filter((e) => e.id !== primary!.id);
 
   const comorbid: Diagnosis['comorbid'] = [];
-  if (f.hearingLoss && primary.id !== 'noiseCochlear' && primary.id !== 'presbycusis' && primary.id !== 'ssnhl') comorbid.push({ key: 'dx.comorbid.hearingLoss', icd: f.unilateral ? 'H90.4' : 'H90.3' });
-  if (f.hyperacusis) comorbid.push({ key: 'dx.comorbid.hyperacusis', icd: 'H93.23' });
+  if (f.hearingLoss && primary.id !== 'noiseCochlear' && primary.id !== 'presbycusis' && primary.id !== 'ssnhl') comorbid.push({ key: 'dx.comorbid.hearingLoss', icd: a.hearing ? (f.unilateral ? 'H90.4' : 'H90.3') : 'H91.9' });
+  if (f.hyperacusis) comorbid.push({ key: 'dx.comorbid.hyperacusis', icd: 'H93.2' });
   if (f.insomnia) comorbid.push({ key: 'dx.comorbid.insomnia', icd: 'G47.0' });
   const gad = a.questionnaires.find((x) => x.id === 'GAD7'); const phq = a.questionnaires.find((x) => x.id === 'PHQ9');
   if (gad && gad.total >= 10) comorbid.push({ key: 'dx.comorbid.anxiety', icd: 'F41.1' });
-  if (phq && phq.total >= 10) comorbid.push({ key: 'dx.comorbid.depression', icd: 'F32.A' });
+  if (phq && phq.total >= 10) comorbid.push({ key: 'dx.comorbid.depression', icd: 'F32.9' });
   if (f.somaticModulation || f.rasstPositive) comorbid.push({ key: 'dx.comorbid.somatic', icd: 'H93.1 (somatosensoriyel)' });
   // Misophonia has no ICD-10 code of its own; it is listed so the hyperacusis/misophonia distinction reaches the clinician (physician B5).
   if (a.history?.misophoniaScreen) comorbid.push({ key: 'dx.comorbid.misophonia', icd: '—' });

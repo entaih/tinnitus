@@ -32,8 +32,8 @@ const INTER_MS = 400;
 const AFC_LEVEL_DB = -12;
 const AFC_LEVEL_DB_SENSITIVE = -24;
 /** Round 2 (audiologist): the level step starts clearly quiet and moves in 3 dB steps. */
-const LEVEL_START_DB = -40;
-const LEVEL_STEP_DB = 3;
+const LEVEL_START_DB = -30;
+const LEVEL_STEP_DB = 4;
 const LEVEL_PROBE_HZ = 1000;
 type StartPair = readonly [number, number];
 
@@ -137,7 +137,7 @@ export default function PitchScreen() {
   };
   const startLevel = () => { setPhase('level'); void probe(baseDb); };
   const stepLevel = (delta: number) => {
-    const next = Math.max(LEVEL_START_DB - 15, Math.min(ceilingDb, baseDb + delta));
+    const next = Math.max(LEVEL_START_DB - 20, Math.min(ceilingDb, baseDb + delta));
     setBaseDb(next);
     void probe(next);
   };
@@ -293,7 +293,7 @@ export default function PitchScreen() {
           <Text variant="h2">{t('psy.pitch.level.title')}</Text>
           <Text variant="body" style={{ fontSize: 19, lineHeight: 28 }}>{t('psy.pitch.level.body')}</Text>
           <View style={{ flexDirection: 'row', gap: space[3] }}>
-            <View style={{ flex: 1 }}><Button variant="secondary" title={t('psy.pitch.level.down')} disabled={baseDb <= LEVEL_START_DB - 15} onPress={() => stepLevel(-LEVEL_STEP_DB)} /></View>
+            <View style={{ flex: 1 }}><Button variant="secondary" title={t('psy.pitch.level.down')} disabled={baseDb <= LEVEL_START_DB - 20} onPress={() => stepLevel(-LEVEL_STEP_DB)} /></View>
             <View style={{ flex: 1 }}><Button variant="secondary" title={t('psy.pitch.level.up')} disabled={baseDb >= ceilingDb} onPress={() => stepLevel(LEVEL_STEP_DB)} /></View>
           </View>
           {baseDb >= ceilingDb ? <Text variant="bodySmall" tone="secondary">{t('psy.capped')}</Text> : null}

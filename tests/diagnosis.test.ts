@@ -43,7 +43,7 @@ test('pulsatile with positional change → vascular differential and pulsatile b
 test('comorbidities are coded from screens; the misophonia clue is listed without an ICD code', () => {
   const d = diagnose(base({ questionnaires: [thi, { id: 'GAD7', date: '', answers: [2, 2, 2, 2, 1, 1, 1], total: 11 }, { id: 'HQ', date: '', answers: Array(14).fill(2), total: 28 }] }));
   assert.ok(d.comorbid.some((c) => c.icd === 'F41.1'));
-  assert.ok(d.comorbid.some((c) => c.icd === 'H93.23'));
+  assert.ok(d.comorbid.some((c) => c.icd === 'H93.2'));
   assert.ok(!d.comorbid.some((c) => c.key === 'dx.comorbid.misophonia'));
   const m = diagnose(base({ history: { ...hist, soundSensitivity: true, misophoniaScreen: true } }));
   assert.ok(m.comorbid.some((c) => c.key === 'dx.comorbid.misophonia'));
@@ -114,7 +114,7 @@ test('A2-5 low certainty with every measurement done → no in-app action (card 
   const path = bestPath(d, buildProfile(a));
   assert.equal(path.whenKey, 'rec.entRoutine');
   assert.equal(path.curability, 'manageable');
-  assert.equal(path.whoKey, 'who.entPsych');
+  assert.equal(path.whoKey, 'who.entAudiology');
 });
 
 test('A2-6 best path carries the programme arm and escalates a self-care user with an open differential to a routine ENT visit', () => {

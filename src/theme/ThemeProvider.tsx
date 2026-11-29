@@ -19,10 +19,13 @@ export function ThemeProvider({ children, night = false }: { children: React.Rea
   const system = useColorScheme();
   const pref = useSettings((s) => s.appearance);
   const isDark = pref === 'system' ? system === 'dark' : pref === 'dark';
+  const textScale = useSettings((s) => s.textScale ?? 1);
   const value = useMemo<Theme>(() => {
     const colors = night ? nightColors : isDark ? darkColors : lightColors;
-    return { colors, isDark: isDark || night, night, space, radius, type, shadow: isDark || night ? { e1: {}, e2: {}, e3: {} } as typeof shadow : shadow };
-  }, [isDark, night]);
+    // Round 3 (patients): the user's text size multiplies every type style (on top of the system font scale).
+    const scaled = textScale === 1 ? type : (Object.fromEntries(Object.entries(type).map(([k, v]) => [k, { ...v, fontSize: Math.round(v.fontSize * textScale), lineHeight: Math.round(v.lineHeight * textScale) }])) as unknown as typeof type);
+    return { colors, isDark: isDark || night, night, space, radius, type: scaled, shadow: isDark || night ? { e1: {}, e2: {}, e3: {} } as typeof shadow : shadow };
+  }, [isDark, night, textScale]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

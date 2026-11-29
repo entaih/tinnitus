@@ -120,14 +120,14 @@ export default function ConsultScreen() {
     <View style={{ gap: space[2] }}>
       {current.multi ? <Text variant="bodySmall" tone="secondary" center>{t('consult.multiHint')}</Text> : null}
       <ScrollView style={{ maxHeight: Math.round(winHeight * 0.55) }} contentContainerStyle={{ gap: space[2] }} keyboardShouldPersistTaps="handled">
-        {current.none && !pending.length ? (
+        {current.none && current.id === 'safety' && !pending.length ? (
           <Pressable key="none" accessibilityRole="button" accessibilityLabel={t(`consult.${current.id}.none`)} onPress={() => answer(current, [current.none!])}
             style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderRadius: radius.md, backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 })}>
             <Text variant="bodyStrong" style={{ color: colors.onPrimary }}>{t(`consult.${current.id}.none`)}</Text>
             <ArrowRight size={18} color={colors.onPrimary} />
           </Pressable>
         ) : null}
-        {current.options.filter((v) => v !== current.none).map((v) => optionButton(t(`consult.${current.id}.${v}`), pending.includes(v), () => (current.multi ? toggle(current, v) : answer(current, [v])), v))}
+        {current.options.filter((v) => current.id !== 'safety' || v !== current.none).map((v) => optionButton(t(`consult.${current.id}.${v}`), pending.includes(v), () => (current.multi ? toggle(current, v) : answer(current, [v])), v))}
       </ScrollView>
       {current.multi && pending.length ? <Button title={t('consult.continue')} disabled={!pending.length} icon={<ArrowRight size={18} color={pending.length ? colors.onPrimary : colors.textMuted} />} onPress={() => answer(current, pending)} /> : null}
       {answered.length ? (
@@ -282,14 +282,15 @@ function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; 
   };
   return (
     <>
-      {pitchHz ? <SayBubble text={t('consult.result.pitchDone', { hz: Math.round(pitchHz).toLocaleString('tr-TR') })} /> : null}
+      {pitchHz ? <SayBubble text={t(plan.sound.whyKey === 'consult.sound.why.tooHigh' ? 'consult.result.pitchTooHigh' : plan.sound.whyKey === 'consult.sound.why.enrichment' ? 'consult.result.pitchUnsure' : 'consult.result.pitchDone', { hz: Math.round(pitchHz).toLocaleString('tr-TR') })} /> : null}
       <SayBubble text={t('consult.result.intro')} />
       {plan.blocked ? null : (
       <DoctorBubble>
         <Text variant="overline" tone="primary">{t('consult.result.cause')}</Text>
-        <Text variant="h3">{t(`cause.${plan.causeId}.name`)}</Text>
-        <Text variant="body" tone="secondary">{t(`cause.${plan.causeId}.plain`)}</Text>
-        <Chip small tone={plan.certainty === 'high' ? 'success' : plan.certainty === 'moderate' ? 'info' : 'neutral'} label={t('consult.result.certainty', { level: t(`dx.certainty.short.${plan.certainty}`) })} />
+        {/* Round 3 (patients): a plain headline; the medical name stays, small, for the doctor visit. */}
+        <Text variant="h3">{t(`consult.lay.${plan.causeId}`)}</Text>
+        <Chip small tone={plan.certainty === 'high' ? 'success' : plan.certainty === 'moderate' ? 'info' : 'neutral'} label={t(`consult.result.certainty.${plan.certainty}`)} />
+        <Text variant="caption" tone="secondary">{t('consult.result.medicalName', { name: t(`cause.${plan.causeId}.name`) })}</Text>
       </DoctorBubble>
       )}
       <SayBubble text={t(plan.blocked ? 'consult.result.urgent' : 'consult.result.planIntro')} />

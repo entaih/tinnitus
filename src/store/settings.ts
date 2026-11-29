@@ -41,6 +41,8 @@ interface SettingsState {
   /** Programme week in which `hyperComfortDb` was last set or the "+2 dB" nudge was answered. */
   hyperComfortWeek: number | null;
   maxVolume: number;              // 0..1 output cap
+  /** Round 3 (patients): in-app text size — 1 normal, 1.15 large, 1.3 very large (multiplies the type scale). */
+  textScale: 1 | 1.15 | 1.3;
   nightStart: number; nightEnd: number;
   setLocale: (l: Locale) => void;
   setAppearance: (a: SettingsState['appearance']) => void;
@@ -59,6 +61,7 @@ interface SettingsState {
   setSoundTuneOverride: (v: boolean) => void;
   setHyperComfort: (db: number | null, week: number | null) => void;
   setMaxVolume: (v: number) => void;
+  setTextScale: (v: 1 | 1.15 | 1.3) => void;
   setDisplayName: (n: string) => void;
   resetAll: () => void;
 }
@@ -70,6 +73,7 @@ const initial = {
   reentryNudgeId: null as string | null, measurementReminderId: null as string | null, programDoneReminderId: null as string | null,
   reminderDose: null as 'full' | 'light' | null, reminderPhase: null as ProgramPhase | null, headphoneCheckedAt: null as string | null,
   soundTuneOverride: false, hyperComfortDb: null as number | null, hyperComfortWeek: null as number | null,
+  textScale: 1 as 1 | 1.15 | 1.3,
 };
 
 export const useSettings = create<SettingsState>()(
@@ -93,6 +97,7 @@ export const useSettings = create<SettingsState>()(
       setSoundTuneOverride: (soundTuneOverride) => set({ soundTuneOverride }),
       setHyperComfort: (hyperComfortDb, hyperComfortWeek) => set({ hyperComfortDb, hyperComfortWeek }),
       setMaxVolume: (maxVolume) => set({ maxVolume }),
+      setTextScale: (textScale) => set({ textScale }),
       setDisplayName: (displayName) => set({ displayName }),
       resetAll: () => set({ ...initial, reminderDays: [...DEFAULT_MAINTENANCE_REMINDER_DAYS] }),
     }),

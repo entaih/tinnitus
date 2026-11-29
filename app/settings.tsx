@@ -82,6 +82,10 @@ export default function SettingsScreen() {
         <Card>
           <Row icon={<Users size={20} color={colors.primary} />} title={t('settings.people.row')} subtitle={t('settings.people.sub', { name: activePerson.name || s.displayName || t('profiles.unnamed') })} onPress={() => router.push('/profiles')} />
         </Card>
+        <SectionHeader title={t('settings.textSize')} />
+        <Card>
+          <Segmented options={[{ value: '1', label: t('settings.textSize.normal') }, { value: '1.15', label: t('settings.textSize.large') }, { value: '1.3', label: t('settings.textSize.xlarge') }]} value={String(s.textScale ?? 1)} onChange={(v) => s.setTextScale(Number(v) as 1 | 1.15 | 1.3)} accessibilityLabel={t('settings.textSize')} />
+        </Card>
         <SectionHeader title={t('settings.language')} />
         <Card>
           <Segmented options={[{ value: 'tr', label: t('settings.language.tr') }, { value: 'en', label: t('settings.language.en') }]} value={s.locale} onChange={s.setLocale} accessibilityLabel={t('settings.language')} />

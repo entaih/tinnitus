@@ -10,8 +10,8 @@ export const SUMMARIES: Record<string, ModuleSummary> = {
   // --- Core CBT -----------------------------------------------------------------------------------------------
   'cbt.welcome': {
     tr: [
-      'Hedef sesi yok etmek değil; dikkati daha az çekmesi, uykuyu daha az bozması, sizi daha az yormasıdır.',
-      'Sekiz hafta, her hafta bir ana fikir ve bir uygulama; etki okumada değil günlük tekrarda ortaya çıkar.',
+      'Amaç sesi susturmak değil; her gün biraz daha az dikkatinizi çekmesi.',
+      'Her hafta bir fikir ve bir kısa uygulama; fark, her gün tekrarla gelir.',
       'Benzer internet programlarında katılımcıların yaklaşık yarısı anlamlı düzelme bildirdi; herkeste aynı değil.',
     ],
     en: [

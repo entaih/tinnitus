@@ -48,7 +48,7 @@ export const CAUSES: Record<CauseId, CauseDef> = {
   myoclonus: { id: 'myoclonus', level: 'middle', curability: 'treatable', who: 'who.ent', article: 'when-to-see-a-doctor', prior: -3.5 },
   sscd: { id: 'sscd', level: 'middle', curability: 'curable', who: 'who.entImaging', article: 'when-to-see-a-doctor', prior: -3.5 },
   traumaFistula: { id: 'traumaFistula', level: 'cochlea', curability: 'treatable', who: 'who.ent', article: 'when-to-see-a-doctor', prior: -3.5 },
-  central: { id: 'central', level: 'brain', curability: 'manageable', who: 'who.entPsych', article: 'habituation', prior: 0.3 },
+  central: { id: 'central', level: 'brain', curability: 'manageable', who: 'who.entAudiology', article: 'habituation', prior: 0.3 },
 };
 
 /** Extra questions. Each is asked only when `when` is true for the current data, so most users see 5–9 items. */

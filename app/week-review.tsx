@@ -117,7 +117,7 @@ export default function WeekReviewScreen() {
                 <Text variant="bodyStrong" tone="success" style={{ flex: 1 }}>{t('week.goalMet')}</Text>
               </View>
             ) : (
-              <Text variant="bodySmall" tone="secondary">{t('week.goalMissed')}</Text>
+              <Text variant="bodySmall" tone="secondary">{t('week.goalMissed', { goal })}</Text>
             )}
           </Card>
         ) : (

@@ -23,6 +23,26 @@ const A11Y: Record<Field, string> = { annoyance: 'home.checkin.a11y', loudness: 
 const ENTRY_KEY: Record<Field, keyof DiaryEntry> = { annoyance: 'annoyance', loudness: 'loudness', sleep: 'sleepQuality' };
 
 /** 0–10 chips, 44 pt each, wrapping into two rows of six/five. Accessible as a radio group. */
+/** Patient round 3: five big word buttons instead of eleven small digits (stored on the 0–10 diary scale). */
+const WORD_STEPS: { v: number; key: string }[] = [{ v: 0, key: 'home.checkin.word.0' }, { v: 3, key: 'home.checkin.word.3' }, { v: 5, key: 'home.checkin.word.5' }, { v: 7, key: 'home.checkin.word.7' }, { v: 10, key: 'home.checkin.word.10' }];
+function WordScale({ value, onSelect }: { value: number | undefined; onSelect: (v: number) => void }) {
+  const { colors, space, radius } = useTheme();
+  const t = useT();
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+      {WORD_STEPS.map((s) => {
+        const sel = value === s.v;
+        return (
+          <Pressable key={s.v} accessibilityRole="radio" accessibilityState={{ selected: sel }} accessibilityLabel={t(s.key)} onPress={() => onSelect(s.v)}
+            style={({ pressed }) => ({ minHeight: 56, flexGrow: 1, minWidth: 96, paddingHorizontal: space[3], borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.primary : colors.primarySoft, borderWidth: sel ? 0 : 1, borderColor: colors.border, opacity: pressed ? 0.8 : 1 })}>
+            <Text variant="bodyStrong" style={{ color: sel ? colors.onPrimary : colors.primary }}>{t(s.key)}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function ChipScale({ value, onSelect, a11yKey, lowKey = 'diary.scale.low', highKey = 'diary.scale.high' }: { value: number | undefined; onSelect: (v: number) => void; a11yKey: string; lowKey?: string; highKey?: string }) {
   const { colors, space, radius } = useTheme();
   const t = useT();
@@ -148,9 +168,14 @@ export function QuickCheckIn() {
     );
   };
 
+  // Patient round 3: in the first week compare with the first check-in, so day 7 already shows a change.
+  const logged = diary.filter((d) => typeof d.annoyance === 'number').sort((x, y) => x.date.localeCompare(y.date));
+  const first = logged[0];
   const compareLine = compare.prev != null && compare.cur != null
     ? t('home.checkin.compare', { cur: formatAvg(compare.cur, locale), prev: formatAvg(compare.prev, locale) })
-    : t('home.checkin.firstWeek');
+    : logged.length >= 2 && existing && first && first.date !== date
+      ? t('home.checkin.sinceStart', { first: first.annoyance, cur: existing.annoyance })
+      : t('home.checkin.firstWeek');
 
   const scaleRow = (field: 'loudness' | 'sleep') => (
     <View style={{ gap: space[2] }}>
@@ -171,7 +196,7 @@ export function QuickCheckIn() {
   return (
     <Card title={t('home.checkin.title')} overline={t('home.checkin.overline')}>
       {editing === 'annoyance' || !existing ? (
-        <ChipScale value={existing?.annoyance} onSelect={(v) => save('annoyance', v)} a11yKey="home.checkin.a11y" />
+        <WordScale value={existing?.annoyance} onSelect={(v) => save('annoyance', v)} />
       ) : savedLine('annoyance')}
 
       {/* Sleep quality: offered right after the first tap on the CBT-I arm (it replaces a task), otherwise not shown. */}

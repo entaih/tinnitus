@@ -188,6 +188,7 @@ export const soundStrings = {
 
     // --- Sleep hub & diary ---
     'sleep.title': 'Uyku',
+    'sleep.cta.sound': 'Uyku sesini aç',
     'sleep.subtitle': 'Gece için sakin bir düzen: ses, nefes ve kısa bir günlük.',
     'sleep.card.sound': 'Uyku sesi',
     'sleep.card.soundDesc': 'Kahverengi gürültü ve alçak okyanus, 90 dakikada yavaşça söner.',
@@ -469,6 +470,7 @@ export const soundStrings = {
     'mixing.startSound': 'Start the sound',
 
     'sleep.title': 'Sleep',
+    'sleep.cta.sound': 'Play the sleep sound',
     'sleep.subtitle': 'A calm routine for the night: sound, breath and a short diary.',
     'sleep.card.sound': 'Sleep sound',
     'sleep.card.soundDesc': 'Brown noise with low ocean, fading out over 90 minutes.',

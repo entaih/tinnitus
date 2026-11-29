@@ -111,8 +111,16 @@ export const useClinical = create<ClinicalState>()(
       saveDxSnapshot: (dxSnapshot) => set((s) => ({ assessments: updateLatest(s.assessments, (a) => ({ ...a, dxSnapshot })) })),
       saveConsult: (rec) => set((s) => {
         const existing = s.assessments.find((a) => a.date.slice(0, 10) === today());
+        // Round 3 (ENT): merge onto everything known so far — long-form flags and fields the consultation does not ask
+        // (age, prior audiometry, headache/visual, objective sound…) survive; an emergency stop asks no history/impact/mood.
+        const prior = mergedLatest(s.assessments);
+        const stopped = !rec.history;
+        const redFlags = { ...(prior?.redFlags ?? {}), ...rec.redFlags, ...(stopped ? { selfHarm: !!prior?.redFlags?.selfHarm } : {}) } as RedFlags;
         return {
-          assessments: update(s.assessments, existing ? existing.id : newId(), (a) => ({ ...a, redFlags: rec.redFlags, history: rec.history ?? a.history, causeAnswers: { ...(a.causeAnswers ?? {}), ...rec.causeAnswers }, quick: rec.quick })),
+          assessments: update(s.assessments, existing ? existing.id : newId(), (a) => ({
+            ...a, redFlags, history: rec.history ? { ...(prior?.history ?? {}), ...rec.history } : a.history ?? prior?.history,
+            causeAnswers: { ...(a.causeAnswers ?? {}), ...rec.causeAnswers }, quick: stopped && prior?.quick ? prior.quick : rec.quick,
+          })),
           redFlagAcknowledgedAt: null,
         };
       }),
