@@ -22,6 +22,7 @@ import { CAUSES, MUST_EXCLUDE, rankCauses, confirmatoryTests, type CauseId, type
 import { hearingAsymmetry, noiseNotch, pta4Hl, computeTriage } from './engine';
 import { scoreQuestionnaire, QUESTIONNAIRES } from './questionnaires';
 import { programArm } from './program';
+import { topReferral } from './journey';
 
 export type Certainty = 'high' | 'moderate' | 'low';
 
@@ -299,5 +300,7 @@ export function bestPath(d: Diagnosis, profile: Profile): BestPath {
   // The RI result is not on the profile; the sound-first / CBT-first recommendation carries it.
   const ri = profile.recommendations.some((r) => r.key === 'rec.cbtFirst') ? false : profile.recommendations.some((r) => r.key === 'rec.soundFirst') ? true : undefined;
   const arm = programArm(profile, ri);
-  return { curability: cause.curability, whoKey: cause.who, whenKey, armKey: `setup.overview.arm.${arm}`, arm };
+  // Round 3 (ENT): who to see follows the most urgent triage reason (same as the consultation and Home), else the cause.
+  const ref = topReferral(profile.triageReasons);
+  return { curability: cause.curability, whoKey: ref?.who ?? cause.who, whenKey, armKey: `setup.overview.arm.${arm}`, arm };
 }

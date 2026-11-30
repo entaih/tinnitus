@@ -8,7 +8,7 @@
  * who confirms it.
  */
 import type { Assessment, CaseHistory, Character, Onset, Profile, RedFlags, Side } from './types';
-import { buildProfile, computeTriage } from './engine';
+import { buildProfile, computeTriage, toHlEstimate } from './engine';
 import { diagnose, type Diagnosis } from './diagnosis';
 import { CAUSES, type CauseId } from './causes';
 import { topReferral } from './journey';
@@ -25,7 +25,8 @@ export interface ConsultStep { id: ConsultStepId; multi: boolean; options: strin
 /** Round 2 (ENT): ear discharge split into a recent infection and a chronic/foul discharge (different clinician and deadline). */
 export const SAFETY_OPTIONS = ['suddenHL', 'vertigo', 'neuro', 'pulsatile', 'earInfection', 'chronicDischarge', 'trauma'] as const;
 /** Ear clues (round 1: hearing-aid use, blocked after a cold/flight and autophony replace "tested before" and "stress"). */
-export const EAR_OPTIONS = ['hearing', 'hearingAid', 'fullness', 'blockedAfterCold', 'autophony', 'noise'] as const;
+/** Round 3 (ENT): hearing loss asked per side — a worse ear is an asymmetry to work up (ENT + audiology). */
+export const EAR_OPTIONS = ['hearingOneSide', 'hearingBoth', 'hearingAid', 'fullness', 'blockedAfterCold', 'autophony', 'noise'] as const;
 /** Body clues (round 1: jaw and neck asked apart; sound sensitivity only when it makes the user avoid places or plug the ears). */
 export const BODY_OPTIONS = ['vertigoAttacks', 'jawMoves', 'jawPain', 'neckPain', 'soundAvoid', 'sleep', 'meds', 'age60'] as const;
 
@@ -93,11 +94,11 @@ export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRec
     ...(has(a, 'safety', 'trauma') && onsetRaw === 'lt1m' ? { recentTrauma: true } : {}),
     selfHarm: moodRaw === 'selfHarm',
     ...(pulsatile && unilateral && onset === 'lt3m' ? { pulsatileNewUnilateral: true } : {}),
-    ...(b('vertigoAttacks') && (e('fullness') || e('hearing')) ? { menierePattern: true } : {}),
+    ...(b('vertigoAttacks') && (e('fullness') || e('hearingOneSide') || e('hearingBoth')) ? { menierePattern: true } : {}),
   };
   const history: CaseHistory | undefined = !a.side?.length ? undefined : {
     side, onset, pattern: pulsatile ? 'pulsatile' : 'constant', character,
-    noiseExposure: e('noise'), hearingDifficulty: e('hearing') || e('hearingAid'), soundSensitivity: b('soundAvoid'),
+    noiseExposure: e('noise'), hearingDifficulty: e('hearingOneSide') || e('hearingBoth') || e('hearingAid'), soundSensitivity: b('soundAvoid'),
     somaticModulation: b('jawMoves'), neckOrJawPain: b('jawPain') || b('neckPain'), ototoxicMeds: b('meds'), earFullness: e('fullness'),
     // Round 2 (ENT): "tested before" is not asked — unknown (undefined), not "never tested", unless they wear an aid.
     sleepProblem: b('sleep'), stressWorsens: false, ...(e('hearingAid') ? { priorAudiometry: true } : {}), hearingAidUser: e('hearingAid'),
@@ -105,7 +106,7 @@ export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRec
   // Every key the consultation decides is written (true or false) so a newer consultation overrides an older answer.
   const causeAnswers: Record<string, boolean> = {
     ageOver60: b('age60'), vertigoEpisodes: b('vertigoAttacks'), jawPainClick: b('jawPain'), neckPainTrauma: b('neckPain'),
-    clicking: soundRaw === 'clicking', loudEventOnset: e('noise') && onset === 'lt3m', blockedAfterCold: e('blockedAfterCold'), autophony: e('autophony'),
+    clicking: soundRaw === 'clicking', loudEventOnset: e('noise') && onset === 'lt3m', blockedAfterCold: e('blockedAfterCold'), autophony: e('autophony'), reportedAsymmetry: e('hearingOneSide'),
   };
   const impactN = Number(one(a, 'impact'));
   const severity = (impactN >= 1 && impactN <= 4 ? impactN : 2) as 1 | 2 | 3 | 4;
@@ -129,6 +130,23 @@ export interface SoundRx {
 const TONAL_MAX_HZ = 8000;
 
 /**
+ * Round 3 (audiologist): screened hearing near the tinnitus pitch (nearest screening frequency, the tinnitus ear —
+ * the worse ear when both/head). Removing sound from a region the user cannot hear does little.
+ */
+export function hearingAtPitch(a: Assessment, hz: number): { reduced: boolean } | null {
+  const th = a.hearing?.thresholds;
+  if (!th?.length || a.hearing?.reliability === 'low') return null;
+  const freqs = Array.from(new Set(th.map((t) => t.freq)));
+  const target = Math.min(hz, 8000);
+  const nearest = freqs.reduce((best, f) => (Math.abs(Math.log2(f / target)) < Math.abs(Math.log2(best / target)) ? f : best), freqs[0]);
+  const side = a.history?.side;
+  const ears = side === 'left' || side === 'right' ? [side] : ['left', 'right'];
+  const pts = th.filter((t) => t.freq === nearest && ears.includes(t.ear));
+  if (!pts.length) return null;
+  return { reduced: pts.some((p) => p.notHeard || toHlEstimate(p.levelDb) > 30) };
+}
+
+/**
  * Sound prescription (round 1, audiologist): notched sound only for a TONAL tinnitus with a high-confidence pitch ≤ 8 kHz
  * and no hearing loss / hearing aid (a notch in a region the user cannot hear does little); hissing or a less certain
  * pitch gets enrichment tuned to the pitch; hearing-aid users are pointed to their device's sound generator.
@@ -145,6 +163,7 @@ export function soundRx(a: Assessment, profile: Profile): SoundRx {
   const notchCandidate = h?.character === 'tonal' && !profile.drivers.includes('hearingLoss');
   if (pitch == null) return { preset: notchCandidate ? 'notched' : 'enrichment', needsPitch: true, whyKey: 'consult.sound.why.findPitch' };
   if (pitch > TONAL_MAX_HZ) return { preset: 'enrichment', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.tooHigh' };
+  if (notchCandidate && a.psycho?.pitchConfidence === 'high' && hearingAtPitch(a, pitch)?.reduced) return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.hearingAtPitch', pitchHz: Math.round(pitch) };
   if (notchCandidate && a.psycho?.pitchConfidence === 'high') return { preset: 'notched', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.notched' };
   const tuned = a.psycho?.pitchConfidence !== 'low';
   return { preset: 'enrichment', needsPitch: false, ...(tuned ? { pitchHz: Math.round(pitch) } : {}), whyKey: tuned ? 'consult.sound.why.tuned' : 'consult.sound.why.enrichment' };
@@ -212,11 +231,11 @@ export function consultPlan(a: Assessment): ConsultPlan {
 
   // 2. Cause-specific treatment. Round 2 (ENT): the reassuring "central" text only when nothing is still to be excluded.
   const causeBody = causeId !== 'central' ? `consult.rx.cause.${causeId}`
-    : dx.differentials.length || tri.tier <= 3 ? 'consult.rx.cause.centralCheck'
+    : dx.differentials.length || tri.tier <= 3 || a.history?.earFullness || a.causeAnswers?.blockedAfterCold || a.causeAnswers?.autophony ? 'consult.rx.cause.centralCheck'
       : d.includes('hearingLoss') ? 'consult.rx.cause.centralHearing' : 'consult.rx.cause.central';
   items.push({ titleKey: 'consult.rx.cause.title', bodyKey: causeBody });
   // 3. Hearing first when hearing is down (hearing aids are the guideline treatment, before any sound therapy).
-  const hearingItem: RxItem = { titleKey: 'consult.rx.hearing.title', bodyKey: a.history?.hearingAidUser ? 'consult.rx.hearing.aid' : 'consult.rx.hearing.body', action: 'hearing', minutes: 4 };
+  const hearingItem: RxItem = { titleKey: 'consult.rx.hearing.title', bodyKey: a.history?.hearingAidUser ? 'consult.rx.hearing.aid' : 'consult.rx.hearing.body', action: 'hearing', minutes: 10 };
   const oneSided = a.history?.side === 'left' || a.history?.side === 'right';
   const needsHearing = !HEARING_IN_CAUSE.includes(causeId) && (d.includes('hearingLoss') || oneSided || a.history?.onset !== 'lt3m');
   if (needsHearing && d.includes('hearingLoss')) items.push(hearingItem);
@@ -230,6 +249,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
     items.push({ titleKey: 'consult.rx.hyper.title', bodyKey: 'consult.rx.hyper.body', action: 'sound', minutes: 60 });
   } else if (sound.preset === 'enrichment') {
     const body = sound.whyKey === 'consult.sound.why.aid' ? 'consult.rx.enrichment.aid'
+      : sound.whyKey === 'consult.sound.why.hearingAtPitch' ? 'consult.rx.enrichment.hearingAtPitch'
       : sound.whyKey === 'consult.sound.why.tooHigh' ? 'consult.rx.enrichment.tooHigh'
         : sound.pitchHz ? 'consult.rx.enrichment.tuned' : 'consult.rx.enrichment.body';
     items.push({ titleKey: 'consult.rx.enrichment.title', bodyKey: body, params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });

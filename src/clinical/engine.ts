@@ -23,9 +23,11 @@ export function hearingAsymmetry(a: Assessment): boolean {
   if (!h) return false;
   const freqs = Array.from(new Set(h.thresholds.map((t) => t.freq))).sort((x, y) => x - y);
   const diff = freqs.map((f) => {
-    const l = h.thresholds.find((t) => t.ear === 'left' && t.freq === f)?.levelDb;
-    const r = h.thresholds.find((t) => t.ear === 'right' && t.freq === f)?.levelDb;
-    return l != null && r != null ? Math.abs(l - r) : 0;
+    const lt = h.thresholds.find((t) => t.ear === 'left' && t.freq === f);
+    const rt = h.thresholds.find((t) => t.ear === 'right' && t.freq === f);
+    // Round 3 (audiologist): one ear not heard at the ceiling and the other heard is an asymmetry in itself.
+    if (lt && rt && !!lt.notHeard !== !!rt.notHeard) return 15;
+    return lt && rt ? Math.abs(lt.levelDb - rt.levelDb) : 0;
   });
   if (diff.some((d) => d >= 15)) return true;
   for (let i = 1; i < diff.length; i++) if (diff[i] >= 10 && diff[i - 1] >= 10) return true;

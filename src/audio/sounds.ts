@@ -12,7 +12,8 @@ export type SoundSpec =
   | { kind: 'tone'; freq: number; warble?: boolean; seconds?: number }
   | { kind: 'noise'; color: NoiseColor; seconds?: number }
   | { kind: 'notched'; color: NoiseColor; centerHz: number; octaves?: number; seconds?: number }
-  | { kind: 'narrowband'; color: NoiseColor; centerHz: number; octaves?: number; seconds?: number }
+  /** `ear`: render to one channel only (round 3: contralateral pitch matching for one-sided tinnitus). */
+  | { kind: 'narrowband'; color: NoiseColor; centerHz: number; octaves?: number; seconds?: number; ear?: 'left' | 'right' }
   | { kind: 'am'; color: NoiseColor; rateHz: number; depth?: number; seconds?: number }
   | { kind: 'nature'; preset: 'rain' | 'ocean' | 'stream' | 'wind' | 'fan'; seconds?: number }
   | { kind: 'binaural'; carrierHz: number; beatHz: number; seconds?: number }
@@ -70,7 +71,10 @@ export function renderSound(spec: SoundSpec): RenderedSound {
     case 'narrowband': {
       const n = Math.round(seconds * SAMPLE_RATE) + LOOP_FADE;
       const out = makeLoopable(bandpassNoise(noise(spec.color, n, rng), spec.centerHz, spec.octaves ?? 0.5), LOOP_FADE);
-      return mono(out);
+      const m = mono(out);
+      if (!spec.ear) return m;
+      const silent = new Float32Array(m.channels[0].length);
+      return { ...m, channels: spec.ear === 'left' ? [m.channels[0], silent] : [silent, m.channels[0]] };
     }
     case 'am': {
       // keep whole modulation cycles inside the loop

@@ -48,7 +48,7 @@ test('C3 sound prescription: avoidance → graded exposure, pulsatile → maskin
   const hiss = asAssessment({ ...base, sound: ['hissing'] }, pitch(5000));
   assert.equal(soundRx(hiss, buildProfile(hiss)).preset, 'enrichment');
   assert.equal(soundRx(hiss, buildProfile(hiss)).pitchHz, 5000, 'tuned to the pitch');
-  const loss = asAssessment({ ...base, ear: ['hearing'] }, pitch(4000));
+  const loss = asAssessment({ ...base, ear: ['hearingBoth'] }, pitch(4000));
   assert.equal(soundRx(loss, buildProfile(loss)).preset, 'enrichment');
   const aid = asAssessment({ ...base, ear: ['hearingAid'] });
   assert.equal(soundRx(aid, buildProfile(aid)).whyKey, 'consult.sound.why.aid');
@@ -81,15 +81,15 @@ test('C5 ENT: new one-sided tinnitus with fullness → possible sudden hearing l
 test('C6 ENT: pulsatile → ENT within 2 weeks; one-sided + hearing difficulty is not a "nerve" diagnosis without an audiogram', () => {
   const puls = consultPlan(asAssessment({ ...base, safety: ['pulsatile'] }));
   assert.equal(puls.referral?.when, 'w2');
-  const uni = asAssessment({ ...base, side: ['right'], ear: ['hearing'] });
+  const uni = asAssessment({ ...base, side: ['right'], ear: ['hearingBoth'] });
   assert.notEqual(diagnose(uni).primary?.id, 'retrocochlear');
   assert.ok(diagnose(uni).differentials.some((x) => x.id === 'retrocochlear'));
 });
 
 test('C7 ENT: fullness + hearing difficulty without vertigo attacks is not Ménière; with attacks and no audiogram it is at most moderate', () => {
-  const noAttacks = asAssessment({ ...base, ear: ['fullness', 'hearing'] });
+  const noAttacks = asAssessment({ ...base, ear: ['fullness', 'hearingBoth'] });
   assert.ok(!computeTriage(noAttacks).reasons.includes('triage.meniere'));
-  const attacks = asAssessment({ ...base, sound: ['roaring'], side: ['left'], ear: ['fullness', 'hearing'], body: ['vertigoAttacks'] });
+  const attacks = asAssessment({ ...base, sound: ['roaring'], side: ['left'], ear: ['fullness', 'hearingBoth'], body: ['vertigoAttacks'] });
   const d = diagnose(attacks);
   const m = [d.primary, ...d.differentials].find((x) => x?.id === 'meniere');
   assert.ok(m && m.certainty !== 'high');
@@ -111,4 +111,27 @@ test('C9 an unbearable impact raises the referral to two weeks without blocking 
   const plan = consultPlan(asAssessment({ ...base, impact: ['4'] }));
   assert.ok(plan.profile.triageReasons.includes('triage.severeDistressQuick'));
   assert.equal(plan.blocked, false);
+});
+
+test('C10 audiologist r3: a frequency not heard in one ear is an asymmetry; reduced hearing at the pitch → no notch', () => {
+  const screen = (rightNotHeard: boolean): Assessment['hearing'] => ({
+    date: '2026-11-29', ambientOk: true, calibrated: false, mode: 'separate', reliability: 'ok',
+    thresholds: [500, 1000, 2000, 4000, 6000, 8000].flatMap((f) => [
+      { ear: 'left' as const, freq: f, levelDb: -60 },
+      rightNotHeard && f >= 4000 ? { ear: 'right' as const, freq: f, levelDb: -5, notHeard: true } : { ear: 'right' as const, freq: f, levelDb: -60 },
+    ]),
+  });
+  const asym = asAssessment({ ...base, side: ['right'] }, { hearing: screen(true) });
+  assert.ok(computeTriage(asym).reasons.includes('triage.asymmetry'));
+  const tonal = asAssessment({ ...base, side: ['right'] }, { hearing: screen(true), ...pitch(6000) });
+  assert.equal(soundRx(tonal, buildProfile(tonal)).whyKey, 'consult.sound.why.hearingAtPitch');
+  const ok = asAssessment(base, { hearing: screen(false), ...pitch(6000) });
+  assert.equal(soundRx(ok, buildProfile(ok)).preset, 'notched');
+});
+
+test('C11 ENT r3: "one ear hears less" → asymmetry referral; re-consultation text never reassures after an ear clue', () => {
+  const a = asAssessment({ ...base, ear: ['hearingOneSide'] });
+  assert.ok(computeTriage(a).reasons.includes('triage.asymmetry'));
+  const blocked = consultPlan(asAssessment({ ...base, ear: ['fullness', 'blockedAfterCold'] }));
+  assert.ok(!blocked.items.some((i) => i.bodyKey === 'consult.rx.cause.central'));
 });

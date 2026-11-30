@@ -63,7 +63,8 @@ export interface QuestionnaireResult {
 export interface HearingScreenResult {
   date: string;
   /** threshold estimate per frequency per ear (dB relative to device reference) */
-  thresholds: { ear: 'left' | 'right'; freq: number; levelDb: number }[];
+  /** Round 3 (audiologist): a frequency not heard at the ceiling is kept (levelDb = ceiling + 5, notHeard) — never dropped. */
+  thresholds: { ear: 'left' | 'right'; freq: number; levelDb: number; notHeard?: boolean }[];
   ambientOk: boolean;
   calibrated: boolean;
   /** 'separate' = monaural presentation per ear; 'both' = one binaural run stored under both ears */

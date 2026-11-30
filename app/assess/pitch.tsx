@@ -29,10 +29,15 @@ const STIM_MS = 1500;
 const INTER_MS = 400;
 /** Comfortable presentation level for the NBN pair (dB re full scale, before the user cap). */
 /** Ceiling of the presentation level (dB re full scale, before the user cap); −24 for sound-sensitive users. */
-const AFC_LEVEL_DB = -12;
-const AFC_LEVEL_DB_SENSITIVE = -24;
+/**
+ * Round 3 (audiologist): levels are RMS (dBFS). The narrow-band files are peak-normalised to 0.5 (RMS ≈ −18.7 dBFS), so
+ * RMS_OFFSET_DB is added at presentation; before this the stimuli played ~19 dB below the nominal value.
+ */
+const RMS_OFFSET_DB = 18.7;
+const AFC_LEVEL_DB = -25;
+const AFC_LEVEL_DB_SENSITIVE = -35;
 /** Round 2 (audiologist): the level step starts clearly quiet and moves in 3 dB steps. */
-const LEVEL_START_DB = -30;
+const LEVEL_START_DB = -40;
 const LEVEL_STEP_DB = 4;
 const LEVEL_PROBE_HZ = 1000;
 type StartPair = readonly [number, number];
@@ -56,6 +61,8 @@ export default function PitchScreen() {
   const [phase, setPhase] = useState<Phase>(fromConsult ? 'quick' : 'intro');
   const [side, setSide] = useState<Side>(() => consultHistory?.side ?? 'both');
   const [soundType, setSoundType] = useState<SoundType>(() => (consultHistory?.character === 'hissing' ? 'hiss' : consultHistory?.character === 'buzzing' || consultHistory?.character === 'roaring' ? 'buzz' : 'tonal'));
+  /** Round 3 (audiologist): one-sided tinnitus is matched in the other ear (contralateral matching). */
+  const stimEar: 'left' | 'right' | undefined = side === 'left' ? 'right' : side === 'right' ? 'left' : undefined;
   /** Fine-tuned more than half an octave away from the test result: saved with low confidence (audiologist round 1). */
   const [adjustedFar, setAdjustedFar] = useState(false);
   /** Start pairs for the three runs, in random order (one pair per run: 1k/8k, 500/6k, 2k/10k). */
@@ -97,10 +104,10 @@ export default function PitchScreen() {
    * is RMS-compensated per centre frequency because the renderer normalises to peak, not RMS.
    */
   const playNbn = useCallback((hz: number) => {
-    const spec: SoundSpec = { kind: 'narrowband', color: 'white', centerHz: Math.round(hz), octaves, seconds: Math.ceil(STIM_MS / 1000) + 0.5 };
-    const presented = applyLevelCap(level.levelDb + nbnLevelCompensationDb(hz), maxVolume).levelDb;
+    const spec: SoundSpec = { kind: 'narrowband', color: 'white', centerHz: Math.round(hz), octaves, seconds: Math.ceil(STIM_MS / 1000) + 0.5, ...(stimEar ? { ear: stimEar } : {}) };
+    const presented = applyLevelCap(level.levelDb + RMS_OFFSET_DB + nbnLevelCompensationDb(hz), maxVolume).levelDb;
     return playSpecOnce(spec, STIM_MS, dbToVolume(presented));
-  }, [level.levelDb, maxVolume, octaves]);
+  }, [level.levelDb, maxVolume, octaves, stimEar]);
 
   /** Play A then B; enable the buttons afterwards. */
   const playPair = useCallback(async (state: PitchRunState) => {
@@ -128,8 +135,8 @@ export default function PitchScreen() {
     const my = ++seq.current;
     stopAllOneShots();
     try {
-      const spec: SoundSpec = { kind: 'narrowband', color: 'white', centerHz: LEVEL_PROBE_HZ, octaves, seconds: Math.ceil(STIM_MS / 1000) + 0.5 };
-      const presented = applyLevelCap(Math.min(db, ceilingDb) + nbnLevelCompensationDb(LEVEL_PROBE_HZ), maxVolume).levelDb;
+      const spec: SoundSpec = { kind: 'narrowband', color: 'white', centerHz: LEVEL_PROBE_HZ, octaves, seconds: Math.ceil(STIM_MS / 1000) + 0.5, ...(stimEar ? { ear: stimEar } : {}) };
+      const presented = applyLevelCap(Math.min(db, ceilingDb) + RMS_OFFSET_DB + nbnLevelCompensationDb(LEVEL_PROBE_HZ), maxVolume).levelDb;
       const h = await playSpecOnce(spec, STIM_MS, dbToVolume(presented));
       await h.finished;
     } catch (e) { console.warn(e); }
@@ -217,7 +224,7 @@ export default function PitchScreen() {
     stopAllOneShots();
     setPlaying('a');
     try {
-      const h = await playToneOnce(hz, { ms: 1000, levelDb: applyLevelCap(Math.min(baseDb, ceilingDb) - 8, maxVolume).levelDb, warble: true });
+      const h = await playToneOnce(hz, { ms: 1000, levelDb: applyLevelCap(Math.min(baseDb, ceilingDb) + 3, maxVolume).levelDb, warble: true, ...(stimEar ? { channel: stimEar } : {}) });
       await h.finished;
     } catch (e) { console.warn(e); }
     if (my === seq.current) setPlaying(null);
@@ -255,6 +262,7 @@ export default function PitchScreen() {
         <>
           <Text variant="h1">{t('psy.pitch.quick.title')}</Text>
           <Text variant="body" style={{ fontSize: 19, lineHeight: 28 }}>{t('psy.pitch.quick.body')}</Text>
+          {stimEar ? <Text variant="bodyStrong">{t('psy.pitch.otherEar', { ear: t(`psy.pitch.ear.${stimEar}`) })}</Text> : null}
           <Button title={t('common.start')} onPress={startLevel} />
         </>
       )}

@@ -12,6 +12,7 @@ import { selectActiveProfile, useProfiles } from '@/store/profiles';
 import { today, useClinical } from '@/store/clinical';
 import { useProfile } from '@/hooks/useProfile';
 import { programPosition, taskKey } from '@/clinical/program';
+import { topReferral } from '@/clinical/journey';
 
 function greetingKey(h: number) {
   if (h < 6) return 'home.greeting.night';
@@ -46,6 +47,7 @@ export default function HomeScreen() {
 
   const showUrgent = !!profile && profile.triage === 'urgent' && !redFlagAcknowledgedAt;
   const selfHarm = !!profile?.triageReasons.includes('triage.selfHarm');
+  const urgentRef = profile ? topReferral(profile.triageReasons) : null;
 
   // Today's plan: budgeted, at most 3 numbered steps (or the short split after missed days). Background sound is a
   // separate row, never the "next" step, and does not count as active minutes. Memoised on the programme and the day.
@@ -117,9 +119,10 @@ export default function HomeScreen() {
         <Banner
           tone="danger"
           title={t('home.redflag.title')}
-          body={selfHarm ? t('home.redflag.selfHarm') : t('home.redflag.body')}
-          primary={selfHarm ? { title: t('home.redflag.call'), onPress: () => { void Linking.openURL('tel:112'); } } : { title: t('common.whatToDo'), onPress: () => router.push('/assess/results') }}
-          secondary={{ title: t('common.understood'), onPress: acknowledgeRedFlag }}
+          // Round 3 (ENT): the text follows the most urgent referral; "now" and "24 h" banners cannot be dismissed with one tap.
+          body={selfHarm ? t('home.redflag.selfHarm') : urgentRef ? t(`home.redflag.${urgentRef.when}`, { who: t(urgentRef.who) }) : t('home.redflag.body')}
+          primary={selfHarm || urgentRef?.when === 'now' ? { title: t('home.redflag.call'), onPress: () => { void Linking.openURL('tel:112'); } } : { title: t('common.whatToDo'), onPress: () => router.push('/consult?report=1') }}
+          secondary={urgentRef?.when === 'now' || urgentRef?.when === 'h24' ? undefined : { title: t('common.understood'), onPress: acknowledgeRedFlag }}
         />
       ) : null}
 

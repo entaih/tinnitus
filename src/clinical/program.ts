@@ -246,7 +246,9 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
   const cbtiActive = activeAddOns.includes('cbti');
   const cbtiWeeks = profile.flags?.osaSuspect ? CBTI_WEEKS_OSA : CBTI_WEEKS;
   const notchedExperimental = prefs.soundPreset ? prefs.soundPreset === 'notched' && !!prefs.pitchHz && !hyper : tonal && activeAddOns.length < 2 && !hyper;
-  const soundEnrichmentOn = !hyperActive && (!severe || prefs.riPositive !== false);
+  // Round 3 (audiologist): a negative RI does not justify withholding sound (Sendesen 2024) — enrichment stays on.
+  const soundEnrichmentOn = !hyperActive;
+  void severe;
   const edu = hyperActive ? ['edu.hyperacusis', ...EDU_DRIP] : EDU_DRIP;
 
   const weeks: ProgramWeek[] = [];
@@ -358,7 +360,8 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
         const notchedNow = notchedExperimental && (w >= 3 || !!prefs.tunedFromStart);
         // A positive RI predicts benefit from masking/enrichment, not from notched sound (audiologist, round 1): 120 min only for enrichment.
         const target = prefs.riPositive && !notchedNow ? 120 : 60;
-        if (w <= 8 || day % 2 === 0) background.push(task(notchedNow ? 'sound.notched' : 'sound.enrichment', { minutes: w > 8 ? 30 : target }));
+        // Round 3 (audiologist): habituation builds over months — the full daily dose every day of the structured programme.
+        background.push(task(notchedNow ? 'sound.notched' : 'sound.enrichment', { minutes: target }));
       }
       // 7. Sleep sound add-on (the sleep diary is folded into the check-in since sprint 2); then the extras.
       if (cbtiActive && w >= 2) background.unshift(task('sleep.sound'));
