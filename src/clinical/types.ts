@@ -83,6 +83,8 @@ export interface PsychoacousticResult {
   mmlNotMaskable?: boolean;  // tinnitus not masked within the safe output limit (mmlDb then = cap − threshold)
   mmlStimulus?: 'nbn' | 'bbn';
   mmlCenterHz?: number;
+  /** Round 4 (audiologist): the absolute masker level (dBFS) at the MML — the level the RI test must use. */
+  mmlMaskingLevelDb?: number;
   riPositive?: boolean;      // ≥50 % suppression for ≥5 s (Hu 2021 / Sendesen 2024 definition)
   riDepth?: number;          // minimum rating / baseline (0 = gone)
   residualInhibitionSec?: number;
@@ -148,7 +150,11 @@ export interface Assessment {
    * v1.1 "Tinnitus Doktoru" consultation: impact 1–4 (a little … unbearable) and a one-item mood screen. Stands in for the
    * THI severity band until the THI is taken (the THI always wins when present).
    */
-  quick?: { date: string; severity: 1 | 2 | 3 | 4; mood: boolean; /** onset within the last month (round 1: sudden-hearing-loss window) */ recent?: boolean };
+  quick?: { date: string; severity: 1 | 2 | 3 | 4; mood: boolean; /** onset within the last month (round 1: sudden-hearing-loss window) */ recent?: boolean;
+    /** Round 4 (ENT): the user confirmed a clinician examined them for the red flag — a hard block becomes an acknowledgement. */
+    clinicianSeenAt?: string;
+    /** Round 4 (ENT): the hard-block reasons present when the user confirmed the examination — a new flag re-blocks. */
+    clinicianSeenFor?: string[] };
 }
 
 export type Triage = 'urgent' | 'audiology' | 'selfcare';

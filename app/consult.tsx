@@ -147,6 +147,7 @@ export default function ConsultScreen() {
           {plan.referral?.when === 'now' ? <Button variant={selfHarm ? 'secondary' : 'primary'} title={t('consult.cta.call112')} icon={<Phone size={18} color={selfHarm ? colors.primaryPressed : colors.onPrimary} />} onPress={() => { void Linking.openURL('tel:112'); }} /> : null}
           {selfHarm ? <Button title={t('consult.cta.crisis')} onPress={() => router.push('/crisis')} /> : null}
           <Button variant="ghost" title={t('consult.result.details')} onPress={() => router.push('/assess/results')} />
+          {selfHarm ? null : <Button variant="ghost" title={t('consult.cta.clinicianSeen')} onPress={() => useClinical.getState().markClinicianSeen()} />}
         </View>
       );
     }
@@ -293,6 +294,7 @@ function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; 
         <Text variant="caption" tone="secondary">{t('consult.result.medicalName', { name: t(`cause.${plan.causeId}.name`) })}</Text>
       </DoctorBubble>
       )}
+      {plan.seen ? <SayBubble text={t('consult.result.seen')} /> : null}
       <SayBubble text={t(plan.blocked ? 'consult.result.urgent' : 'consult.result.planIntro')} />
       {plan.items.map((item, i) => (
         <RxCard key={`${item.titleKey}-${i}`} item={item} n={i + 1} t={t} danger={i === 0 && plan.blocked}

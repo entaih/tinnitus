@@ -104,6 +104,7 @@ export const REFERRAL: Record<string, { who: string; when: 'now' | 'h24' | 'w2' 
   'triage.earInfection': { who: 'who.gp', when: 'h24' },
   'triage.chronicDischarge': { who: 'who.ent', when: 'w2' },
   'triage.recentUnilateralHL': { who: 'who.entAudiology', when: 'w2' },
+  'triage.recentHearingDrop': { who: 'who.entAudiology', when: 'w2' },
   'triage.severeDistressQuick': { who: 'who.entPsych', when: 'w2' },
   'triage.rapidWorsening': { who: 'who.ent', when: 'w2' },
   'triage.severeDistress': { who: 'who.entPsych', when: 'w2' },

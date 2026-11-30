@@ -96,6 +96,12 @@ export default function AssessScreen() {
           <Row icon={<CalendarCheck size={20} color={colors.primary} />} title={t('assess.program.row')} subtitle={t('assess.program.rowSub')} onPress={() => router.push('/program')} />
         </Card>
       ) : null}
+      {/* Round 4 (patients): the doctor's report first; the measurements below are optional. */}
+      {merged?.quick ? (
+        <Card>
+          <Row icon={<Stethoscope size={20} color={colors.primary} />} title={t('consult.home.row')} subtitle={t('consult.home.rowSub')} onPress={() => router.push('/consult?report=1')} />
+        </Card>
+      ) : null}
       <JourneyCard />
       {canSeeResults ? (
         <Button title={t('assess.seeResults')} onPress={() => router.push('/assess/results')} icon={<ArrowRight size={18} color={colors.onPrimary} />} />

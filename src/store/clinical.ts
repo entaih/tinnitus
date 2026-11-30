@@ -4,7 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Assessment, CaseHistory, DiaryEntry, ExamResult, HearingScreenResult, Program, PsychoacousticResult, QuestionnaireResult, RedFlags } from '@/clinical/types';
 import * as prog from '@/clinical/program';
 import type { ProgramPrefs } from '@/clinical/program';
-import { buildProfile } from '@/clinical/engine';
+import { buildProfile, computeTriage } from '@/clinical/engine';
+import { hardReasons } from '@/clinical/consult';
 import { pruneForStorage } from '@/clinical/retention';
 import type { DxSnapshot } from '@/clinical/diagnosis';
 
@@ -39,6 +40,8 @@ interface ClinicalState extends ClinicalData {
   /** Sprint 3 A2: snapshot of the preliminary diagnosis (results screen), preview card seen, sound trial offered/skipped. */
   saveDxSnapshot: (snap: DxSnapshot) => void;
   markPreviewSeen: () => void;
+  /** Round 4 (ENT): "a clinician examined me for this" on the latest consultation. */
+  markClinicianSeen: () => void;
   /** v1.1 consultation: writes safety, history, cause answers and the quick impact into today's assessment in one go. */
   saveConsult: (rec: { redFlags: RedFlags; history?: CaseHistory; causeAnswers: Record<string, boolean>; quick: NonNullable<Assessment['quick']> }) => void;
   markSoundTry: () => void;
@@ -119,10 +122,17 @@ export const useClinical = create<ClinicalState>()(
         return {
           assessments: update(s.assessments, existing ? existing.id : newId(), (a) => ({
             ...a, redFlags, history: rec.history ? { ...(prior?.history ?? {}), ...rec.history } : a.history ?? prior?.history,
-            causeAnswers: { ...(a.causeAnswers ?? {}), ...rec.causeAnswers }, quick: stopped && prior?.quick ? prior.quick : rec.quick,
+            causeAnswers: { ...(a.causeAnswers ?? {}), ...rec.causeAnswers },
+            // a new consultation always clears an earlier "examined" confirmation (round 4, ENT)
+            quick: stopped && prior?.quick ? { ...prior.quick, clinicianSeenAt: undefined, clinicianSeenFor: undefined } : rec.quick,
           })),
           redFlagAcknowledgedAt: null,
         };
+      }),
+      markClinicianSeen: () => set((s) => {
+        const m = mergedLatest(s.assessments);
+        const seenFor = m ? hardReasons(computeTriage(m).reasons) : [];
+        return { assessments: updateLatest(s.assessments, (a) => (a.quick ? { ...a, quick: { ...a.quick, clinicianSeenAt: new Date().toISOString(), clinicianSeenFor: seenFor } } : a)) };
       }),
       markPreviewSeen: () => set((s) => ({ assessments: updateLatest(s.assessments, (a) => (a.previewSeenAt ? a : { ...a, previewSeenAt: new Date().toISOString() })) })),
       markSoundTry: () => set((s) => ({ assessments: updateLatest(s.assessments, (a) => (a.soundTryAt ? a : { ...a, soundTryAt: new Date().toISOString() })) })),

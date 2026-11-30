@@ -169,7 +169,7 @@ export default function HearingScreen() {
       for (const f of SCREENING_FREQS) {
         const v = th[f];
         if (v != null) thresholds.push({ ear, freq: f, levelDb: v });
-        else if (v === null) thresholds.push({ ear, freq: f, levelDb: HEARING_SEARCH.maxDb + 5, notHeard: true });
+        else if (v === null) thresholds.push({ ear, freq: f, levelDb: Math.min(HEARING_SEARCH.maxDb, capDbFor(maxVolume)) + 5, notHeard: true });
       }
     };
     if (mode === 'separate') { push('right', results.right); push('left', results.left); }

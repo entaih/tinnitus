@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { CheckCircle2, FlaskConical, Moon, Play, Plus, Square, Waves, X } from 'lucide-react-native';
 import { Screen, Text, Button, Card, Chip, EvidenceChip, PlayControl, Banner, useCitation, SectionHeader } from '@/components';
@@ -106,7 +107,15 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
   }, [taskKey, program]);
   const target = resolveTargetMinutes({ taskKey, minutesParam: params.minutes, taskMinutes, phase, preset: presetName });
   const [done, setDone] = useState(false);
-  const played = useRef({ sec: 0, last: null as number | null });
+  // Round 4: today's minutes already logged for this task (earlier visits) count towards the target.
+  const loggedToday = useMemo(() => {
+    if (!taskKey) return 0;
+    const day = new Date().toISOString().slice(0, 10);
+    return useClinical.getState().sessions
+      .filter((s) => s.type === 'sound' && s.date.slice(0, 10) === day && (s.detail ?? '').includes(`"taskKey":"${taskKey}"`))
+      .reduce((n, s) => n + s.minutes, 0);
+  }, [taskKey]);
+  const played = useRef({ sec: loggedToday * 60, last: null as number | null });
   useEffect(() => {
     if (eng.isPlaying) {
       if (played.current.last != null) played.current.sec += Math.max(0, now - played.current.last) / 1000;
@@ -158,7 +167,7 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
 
   // Session logging on pause / stop / unmount.
   const detailRef = useRef('');
-  detailRef.current = JSON.stringify({ preset: presetName ?? eng.presetId ?? 'custom', layers: eng.layers.map((l) => l.id), master: Math.round(eng.master * 100) / 100, tunedHz: tunedLayerOn ? tune.hz : undefined });
+  detailRef.current = JSON.stringify({ preset: presetName ?? eng.presetId ?? 'custom', taskKey, layers: eng.layers.map((l) => l.id), master: Math.round(eng.master * 100) / 100, tunedHz: tunedLayerOn ? tune.hz : undefined });
   const flush = () => {
     const minutes = mixer.takeElapsedMinutes();
     if (trial) return; // the trial logs exactly one `detail: 'trial'` session when it completes (below), never a mixer session
@@ -237,6 +246,8 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
     setDone(true);
     void bumpReentryNudge();
   };
+  // Round 4: the target completes the task by itself (the button stays as a fallback).
+  useEffect(() => { if (targetReached && taskKey && !done) onCountDone(); }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const headerOpts = { title: trial ? t('sound.trial.title') : title, headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.primary, headerTitleStyle: { color: colors.text, fontWeight: '600' as const }, contentStyle: { backgroundColor: colors.bg } };
   const timerOptions = target != null && !TIMER_OPTIONS.includes(target) ? [target, ...TIMER_OPTIONS] : TIMER_OPTIONS;
@@ -296,7 +307,7 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
           </Card>
         ) : null}
 
-        {Platform.OS === 'android' && androidNote.show ? (
+        {Platform.OS === 'android' && androidNote.show && Constants.appOwnership === 'expo' ? (
           <Banner tone="info" title={t('player.androidNote.title')} body={t('player.androidNote.body')} primary={{ title: t('common.understood'), onPress: androidNote.dismiss }} />
         ) : null}
 

@@ -94,12 +94,14 @@ export default function MmlScreen() {
       mmlNotMaskable: mml.notMaskable,
       mmlStimulus: masker.stimulus,
       mmlCenterHz: masker.centerHz,
+      ...(mml.maskingLevelDb != null && !mml.notMaskable ? { mmlMaskingLevelDb: Math.round(mml.maskingLevelDb) } : {}),
     });
     setSaved(true);
   };
 
   const restart = () => { stopNoise(); setSaved(false); setPhase('intro'); };
-  const maskLevel = mml.maskingLevelDb != null ? Math.round(mml.maskingLevelDb) : mml.notMaskable ? Math.round(capDb) : null;
+  // Round 4 (audiologist): not maskable → no RI (it would play at the user's maximum volume).
+  const maskLevel = mml.maskingLevelDb != null && !mml.notMaskable ? Math.round(mml.maskingLevelDb) : null;
   const riParams = maskLevel != null ? `?mask=${maskLevel}&stim=${masker.stimulus}${masker.centerHz ? `&hz=${masker.centerHz}` : ''}` : '';
   const stimulusLabel = masker.stimulus === 'nbn' ? t('psy.mml.stimulus.nbn', { hz: masker.centerHz ?? 0 }) : t('psy.mml.stimulus.bbn');
 

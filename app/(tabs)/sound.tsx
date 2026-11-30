@@ -10,7 +10,7 @@ import { useT } from '@/i18n';
 import { useProfile } from '@/hooks/useProfile';
 import { presetsByCategory, resolveSpec, type PresetCategory, type SoundPreset } from '@/audio/presets';
 
-const CATEGORIES: PresetCategory[] = ['noise', 'notched', 'nature', 'tone', 'mix'];
+const CATEGORIES: PresetCategory[] = ['mix', 'nature', 'noise', 'notched', 'tone'];
 const NOTCH_MAX_HZ = 8000;
 
 export default function SoundScreen() {
@@ -19,7 +19,7 @@ export default function SoundScreen() {
   const router = useRouter();
   const { assessment } = useProfile();
   const pitchHz = assessment?.psycho?.pitchHz;
-  const [cat, setCat] = useState<PresetCategory>('noise');
+  const [cat, setCat] = useState<PresetCategory>('mix');
   const [octaves, setOctaves] = useState<1 | 0.5>(1);
   const { open, sheet } = useCitation();
   const eng = useSoundEngine();

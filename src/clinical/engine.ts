@@ -25,8 +25,8 @@ export function hearingAsymmetry(a: Assessment): boolean {
   const diff = freqs.map((f) => {
     const lt = h.thresholds.find((t) => t.ear === 'left' && t.freq === f);
     const rt = h.thresholds.find((t) => t.ear === 'right' && t.freq === f);
-    // Round 3 (audiologist): one ear not heard at the ceiling and the other heard is an asymmetry in itself.
-    if (lt && rt && !!lt.notHeard !== !!rt.notHeard) return 15;
+    // Round 3–4 (audiologist): one ear not heard at the ceiling counts with its placeholder level (ceiling + 5).
+    // (the placeholder sits 5 dB above the real ceiling, so the difference is an honest lower bound)
     return lt && rt ? Math.abs(lt.levelDb - rt.levelDb) : 0;
   });
   if (diff.some((d) => d >= 15)) return true;
@@ -81,7 +81,7 @@ export const quickRecent = (a: Assessment) => !!a.quick?.recent && daysSinceIso(
 const TIER_OF_REASON: Record<string, Tier> = {
   'triage.selfHarm': 0, 'triage.neuro': 0, 'triage.vertigo': 0,
   'triage.suddenHL': 1, 'triage.possibleSSNHL': 1, 'triage.recentTrauma': 1,
-  'triage.earInfection': 2, 'triage.chronicDischarge': 2, 'triage.recentUnilateralHL': 2, 'triage.severeDistressQuick': 2,
+  'triage.earInfection': 2, 'triage.recentHearingDrop': 2, 'triage.chronicDischarge': 2, 'triage.recentUnilateralHL': 2, 'triage.severeDistressQuick': 2,
   'triage.rapidWorsening': 2, 'triage.severeDistress': 2, 'triage.pulsatileUrgent': 2, 'triage.mentalHealth': 2,
   // Round 2 (ENT): every pulsatile tinnitus is seen within 2 weeks (imaging decided by ENT) — tier 2, one deadline everywhere.
   'triage.pulsatile': 2, 'triage.unilateral': 3, 'triage.otorrhoea': 3, 'triage.trauma': 3, 'triage.ototoxic': 3,
@@ -135,7 +135,9 @@ export function computeTriage(a: Assessment): TriageResult {
   if ((a.hearing?.mode !== 'both' && hearingAsymmetry(a)) || a.causeAnswers?.reportedAsymmetry) push('triage.asymmetry');
   const hl = pta4Hl(a);
   if ((hl != null && hl > 25) || h?.hearingDifficulty) push('triage.hearingLoss');
-  if (h && h.onset !== 'lt3m' && !a.hearing && !h.priorAudiometry) push('triage.neverTested');
+  if (h && !a.hearing && !h.priorAudiometry) push('triage.neverTested');
+  // Round 4 (ENT): a new hearing drop or fullness in both ears / in the head (bilateral sudden loss, middle-ear fluid).
+  if (!oneSided && quickRecent(a) && (h?.hearingDifficulty || h?.earFullness)) push('triage.recentHearingDrop');
 
   if (!reasons.length) return { tier: 5, triage: 'selfcare', reasons: ['triage.selfcare'] };
   const tier = Math.min(...reasons.map((r) => TIER_OF_REASON[r] ?? 5)) as Tier;

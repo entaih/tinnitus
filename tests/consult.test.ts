@@ -135,3 +135,24 @@ test('C11 ENT r3: "one ear hears less" → asymmetry referral; re-consultation t
   const blocked = consultPlan(asAssessment({ ...base, ear: ['fullness', 'blockedAfterCold'] }));
   assert.ok(!blocked.items.some((i) => i.bodyKey === 'consult.rx.cause.central'));
 });
+
+test('C12 ENT r4: "examined" unblocks only the flags it covered; a new flag re-blocks; flags are written false on re-consultation', () => {
+  const ssnhl = asAssessment({ safety: ['suddenHL'] });
+  assert.ok(consultPlan(ssnhl).blocked);
+  const seen = { ...ssnhl, quick: { ...ssnhl.quick!, clinicianSeenAt: '2026-11-29T12:00:00Z', clinicianSeenFor: ['triage.suddenHL'] } };
+  assert.equal(consultPlan(seen).blocked, false);
+  const neuro = { ...seen, redFlags: { ...seen.redFlags!, neuroSigns: true } };
+  assert.ok(consultPlan(neuro).blocked, 'a new emergency flag is not covered by the earlier examination');
+  const r = consultToRecord({ ...base, safety: ['none'] });
+  assert.equal(r.redFlags.recentTrauma, false);
+  assert.equal(r.redFlags.earInfection, false);
+});
+
+test('C13 ENT r4: a discharging ear gets speaker sound only (no pitch test, no headphone screen); new bilateral hearing drop is not self-care', () => {
+  const ear = consultPlan(asAssessment({ ...base, safety: ['chronicDischarge'] }));
+  assert.equal(ear.sound.needsPitch, false);
+  assert.ok(!ear.items.some((i) => i.action === 'pitch' || i.action === 'hearing'));
+  assert.equal(ear.causeId, 'conductive');
+  const drop = asAssessment({ ...base, onset: ['lt1m'], ear: ['hearingBoth'] });
+  assert.ok(computeTriage(drop).reasons.includes('triage.recentHearingDrop'));
+});

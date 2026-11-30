@@ -1,5 +1,6 @@
 import type { Profile } from '@/clinical/types';
-import { HARD_BLOCK } from '@/clinical/consult';
+import { HARD_BLOCK, clinicianSeenCovers } from '@/clinical/consult';
+import type { Assessment } from '@/clinical/types';
 /** Reasons that require an explicit "I have booked my doctor appointment" acknowledgement first. */
 const NEEDS_ACK = ['triage.pulsatile', 'triage.pulsatileUrgent'];
 
@@ -16,11 +17,12 @@ export interface ProgramGate {
  * Single rule for results and programme setup: urgent tier 0/1 (or the hard-block reasons) blocks;
  * tier 2 or a pulsatile finding requires an acknowledgement; everything else passes.
  */
-export function programGate(profile: Profile | null, tier: number | null): ProgramGate {
+export function programGate(profile: Profile | null, tier: number | null, assessment?: Assessment | null): ProgramGate {
   if (!profile) return { blocked: false, needsAck: false, reasonKey: null };
   const reasons = profile.triageReasons;
   const urgent = profile.triage === 'urgent';
-  const blocked = urgent && (tier === 0 || tier === 1 || reasons.some((r) => HARD_BLOCK.includes(r)));
+  const seen = clinicianSeenCovers(assessment, reasons);
+  const blocked = !seen && urgent && (tier === 0 || tier === 1 || reasons.some((r) => HARD_BLOCK.includes(r)));
   if (blocked) return { blocked: true, needsAck: false, reasonKey: 'results.program.blocked' };
   const needsAck = tier === 2 || urgent || reasons.some((r) => NEEDS_ACK.includes(r));
   return { blocked: false, needsAck, reasonKey: needsAck ? 'results.program.ackWhy' : null };

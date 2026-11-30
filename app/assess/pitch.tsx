@@ -17,7 +17,7 @@ import { soundEngine } from '@/audio/engine';
 import { playSpecOnce, playToneOnce, sleep, stopAllOneShots } from '@/audio/psychoPlayer';
 import type { SoundSpec } from '@/audio/sounds';
 import {
-  PITCH_START_PAIRS, applyLevelCap, choosePitch, dbToVolume, nbnLevelCompensationDb, notchedPresetEligible, octaveCandidates, octavesBetween,
+  PITCH_START_PAIRS, applyLevelCap, capDbFor, choosePitch, dbToVolume, nbnLevelCompensationDb, notchedPresetEligible, octaveCandidates, octavesBetween,
   pitchBandwidthOctaves, pitchRunLength, resolveOctaveChoice, roundHz, shuffleCandidates, startPitchRun, summarisePitchRuns,
   type OctaveCandidate, type PitchPercept, type PitchRunState, type PitchSummary,
 } from '@/audio/psychoacoustics';
@@ -85,7 +85,8 @@ export default function PitchScreen() {
   const seq = useRef(0);
   // Round 2 (audiologist): the user sets the level first ("as loud as my tinnitus"), capped lower for sound-sensitive users.
   const sensitive = !!mergedLatest(useClinical.getState().assessments)?.history?.soundSensitivity;
-  const ceilingDb = sensitive ? AFC_LEVEL_DB_SENSITIVE : AFC_LEVEL_DB;
+  // Round 4 (audiologist): the ceiling also respects the user's volume cap (else the top steps all sounded the same).
+  const ceilingDb = Math.min(sensitive ? AFC_LEVEL_DB_SENSITIVE : AFC_LEVEL_DB, capDbFor(maxVolume) - RMS_OFFSET_DB - 3);
   const [baseDb, setBaseDb] = useState(LEVEL_START_DB);
   const level = applyLevelCap(Math.min(baseDb, ceilingDb), maxVolume);
   useEffect(() => { if (level.capped) setCapped(true); }, [level.capped]);
@@ -94,10 +95,12 @@ export default function PitchScreen() {
   useEffect(() => () => stopAll(), [stopAll]);
 
   const pairFor = (i: number): StartPair => pairs[i % pairs.length];
-  const runOptsFor = (i: number, anchorHz = anchor) => (anchorHz != null ? { anchorHz } : { startPair: pairFor(i) });
-  const runOpts = runOptsFor(runIndex);
-  const stepsPerRun = pitchRunLength(anchor != null ? 1 : octavesBetween(...pairFor(runIndex)));
+  // Round 4 (audiologist): a half-octave noise band cannot be resolved to a semitone — stop at ¼ octave for noise-like percepts.
   const octaves = pitchBandwidthOctaves(soundType);
+  const minIntervalOctaves = octaves >= 0.5 ? 1 / 4 : 1 / 12;
+  const runOptsFor = (i: number, anchorHz = anchor) => (anchorHz != null ? { anchorHz, minIntervalOctaves } : { startPair: pairFor(i), minIntervalOctaves });
+  const runOpts = runOptsFor(runIndex);
+  const stepsPerRun = pitchRunLength(anchor != null ? 1 : octavesBetween(...pairFor(runIndex)), minIntervalOctaves);
 
   /**
    * Narrowband burst at `hz`: bandwidth follows the percept (1/3 oct tonal, 1/2 oct noise-like) and the level
@@ -299,6 +302,7 @@ export default function PitchScreen() {
       {phase === 'level' && (
         <>
           <Text variant="h2">{t('psy.pitch.level.title')}</Text>
+          {stimEar ? <Text variant="bodyStrong">{t('psy.pitch.otherEar', { ear: t(`psy.pitch.ear.${stimEar}`) })}</Text> : null}
           <Text variant="body" style={{ fontSize: 19, lineHeight: 28 }}>{t('psy.pitch.level.body')}</Text>
           <View style={{ flexDirection: 'row', gap: space[3] }}>
             <View style={{ flex: 1 }}><Button variant="secondary" title={t('psy.pitch.level.down')} disabled={baseDb <= LEVEL_START_DB - 20} onPress={() => stepLevel(-LEVEL_STEP_DB)} /></View>
@@ -319,6 +323,7 @@ export default function PitchScreen() {
           {capped ? <Banner tone="info" title={t('psy.capped')} /> : null}
           <Text variant="h2" center style={{ marginTop: space[4] }}>{t('psy.pitch.afc.question')}</Text>
           <Text variant="caption" tone="secondary" center>{t('psy.pitch.afc.hint')}</Text>
+          {stimEar ? <Text variant="caption" tone="secondary" center>{t('psy.pitch.otherEarShort', { ear: t(`psy.pitch.ear.${stimEar}`) })}</Text> : null}
           <Text variant="bodySmall" tone="secondary" center accessibilityLiveRegion="polite">
             {playing === 'a' ? t('psy.pitch.afc.playingA') : playing === 'b' ? t('psy.pitch.afc.playingB') : canChoose ? t('psy.pitch.afc.choose') : ' '}
           </Text>

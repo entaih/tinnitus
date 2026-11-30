@@ -125,6 +125,10 @@ export const consultStrings = {
     'consult.cta.call112': '112 Acil’i ara',
     'consult.cta.skipPitch': 'Frekans testini sonra yap',
     'consult.ack.appointment': 'Hekim randevusu alacağım',
+    'consult.cta.clinicianSeen': 'Bu belirti için bir hekim beni muayene etti ve önerilerini aldım',
+    'consult.result.seen': 'Muayene olduğunuzu belirttiniz. Hekiminizin önerilerine uyun; işitmeniz yeniden azalırsa ya da baş dönmesi veya yeni bir belirti olursa hemen tekrar başvurun.',
+    'consult.rx.enrichment.speaker': 'Sesi hoparlörden, günde 1 saat kısık açın; kulak iyileşene kadar kulaklık takmayın. Frekans testi ve işitme taraması kulak iyileştikten sonra yapılır.',
+    'consult.sound.why.speaker': 'hoparlörden ses',
 
     'consult.action.pitch': 'Frekansı bul',
     'consult.action.sound': 'Sesi başlat',
@@ -328,6 +332,10 @@ export const consultStrings = {
     'consult.cta.call112': 'Call 112',
     'consult.cta.skipPitch': 'Do the frequency test later',
     'consult.ack.appointment': 'I will book a doctor’s appointment',
+    'consult.cta.clinicianSeen': 'A doctor has examined me for this symptom and I have their advice',
+    'consult.result.seen': 'You said you have been examined. Follow your doctor’s advice; if your hearing drops again, or dizziness or a new symptom appears, seek care again immediately.',
+    'consult.rx.enrichment.speaker': 'Play the sound on the speaker, quietly, 1 hour a day; do not wear headphones until the ear has healed. The frequency test and hearing screen come after the ear has healed.',
+    'consult.sound.why.speaker': 'speaker sound',
 
     'consult.action.pitch': 'Find frequency',
     'consult.action.sound': 'Start sound',

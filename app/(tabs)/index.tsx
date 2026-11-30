@@ -13,6 +13,7 @@ import { today, useClinical } from '@/store/clinical';
 import { useProfile } from '@/hooks/useProfile';
 import { programPosition, taskKey } from '@/clinical/program';
 import { topReferral } from '@/clinical/journey';
+import { clinicianSeenCovers } from '@/clinical/consult';
 
 function greetingKey(h: number) {
   if (h < 6) return 'home.greeting.night';
@@ -29,7 +30,7 @@ export default function HomeScreen() {
   const settingsName = useSettings((s) => s.displayName);
   const personName = useProfiles(selectActiveProfile).name;
   const displayName = personName || settingsName;
-  const { profile } = useProfile();
+  const { profile, assessment: merged } = useProfile();
   // Separate selectors (sprint 3 E11): a diary change re-renders Home but does not recompute the programme-dependent plan.
   const program = useClinical((s) => s.program);
   const redFlagAcknowledgedAt = useClinical((s) => s.redFlagAcknowledgedAt);
@@ -45,7 +46,8 @@ export default function HomeScreen() {
   const greeting = `${t(greetingKey(now.getHours()))}${displayName ? `, ${displayName}` : ''}`;
   const dateLabel = formatDate(now.toISOString(), locale, { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const showUrgent = !!profile && profile.triage === 'urgent' && !redFlagAcknowledgedAt;
+  // Round 4 (ENT): hidden once the user confirmed an examination for every hard red flag now present.
+  const showUrgent = !!profile && profile.triage === 'urgent' && !redFlagAcknowledgedAt && !clinicianSeenCovers(merged, profile.triageReasons);
   const selfHarm = !!profile?.triageReasons.includes('triage.selfHarm');
   const urgentRef = profile ? topReferral(profile.triageReasons) : null;
 

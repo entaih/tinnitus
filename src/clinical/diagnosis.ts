@@ -155,11 +155,11 @@ export function diagnose(a: Assessment): Diagnosis {
   // A must-exclude aetiology with HIGH certainty is the primary diagnosis (e.g. sudden SNHL, Ménière with full criteria).
   // Round 1 (ENT): a retrocochlear cause is primary only with a measured asymmetry, never from the history alone.
   const tri0 = computeTriage(a);
-  const specific = (e: DxEntry) => (e.id === 'ssnhl' && (f.suddenHL || tri0.reasons.includes('triage.possibleSSNHL'))) || (e.id === 'meniere' && !!a.redFlags?.menierePattern) || (e.id === 'vascular' && f.pulsatile);
+  const specific = (e: DxEntry) => (e.id === 'ssnhl' && (f.suddenHL || tri0.reasons.includes('triage.possibleSSNHL'))) || (e.id === 'meniere' && !!a.redFlags?.menierePattern) || (e.id === 'vascular' && f.pulsatile) || (e.id === 'conductive' && f.otorrhoea) || (e.id === 'traumaFistula' && !!a.redFlags?.recentTrauma);
   const strongExclude = excludes.find((e) => e.certainty === 'high' && (e.id !== 'retrocochlear' || f.asymmetry))
     ?? excludes.find((e) => e.certainty === 'moderate' && specific(e))
     // Round 3 (ENT): a reported sudden loss / possible sudden loss or a pulsatile sound is the primary picture even at low certainty.
-    ?? entries.find((e) => (e.id === 'ssnhl' || e.id === 'vascular') && specific(e));
+    ?? entries.find((e) => (e.id === 'ssnhl' || e.id === 'vascular' || e.id === 'conductive' || e.id === 'traumaFistula') && specific(e));
   let primary: DxEntry | null = strongExclude ?? mechanisms.find((m) => m.id !== 'central' && RANK[m.certainty] >= 2) ?? null;
   if (!primary) {
     const central = entries.find((e) => e.id === 'central')!;

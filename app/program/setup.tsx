@@ -25,7 +25,7 @@ export default function ProgramSetup() {
   const [preview, setPreview] = useState<Program | null>(null);
 
   const tier = assessment ? computeTriage(assessment).tier : null;
-  const gate = programGate(profile, tier);
+  const gate = programGate(profile, tier, assessment);
   const canGenerate = !!profile && !gate.blocked;
 
   const psycho = assessment?.psycho;

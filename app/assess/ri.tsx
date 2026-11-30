@@ -43,9 +43,12 @@ export default function ResidualInhibitionScreen() {
   const { open, sheet } = useCitation();
 
   const psycho = assessment?.psycho;
-  const hasMml = psycho?.mmlDb != null || params.mask != null;
+  // Round 4 (audiologist): the RI masker level comes from the MML (route param or the saved masking level), never a fixed
+  // fallback; a not-maskable tinnitus has no RI.
+  const savedMask = psycho?.mmlNotMaskable ? undefined : psycho?.mmlMaskingLevelDb;
+  const hasMml = params.mask != null || savedMask != null;
   const capDb = capDbFor(maxVolume);
-  const maskDb = Number.isFinite(Number(params.mask)) && params.mask != null ? Number(params.mask) : FALLBACK_MASK_DB;
+  const maskDb = Number.isFinite(Number(params.mask)) && params.mask != null ? Number(params.mask) : savedMask ?? FALLBACK_MASK_DB;
 
   // Stimulus: the one the MML was taken with (route param → saved record → pitch fallback).
   const stimParam: MmlStimulus | undefined = params.stim === 'nbn' || params.stim === 'bbn' ? params.stim : undefined;

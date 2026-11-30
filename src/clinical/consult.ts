@@ -89,12 +89,12 @@ export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRec
     neuroSigns: has(a, 'safety', 'neuro'),
     otorrhoeaOrPain: has(a, 'safety', 'earInfection') || has(a, 'safety', 'chronicDischarge'),
     headTrauma: has(a, 'safety', 'trauma'),
-    ...(has(a, 'safety', 'earInfection') ? { earInfection: true } : {}),
-    ...(has(a, 'safety', 'chronicDischarge') ? { chronicDischarge: true } : {}),
-    ...(has(a, 'safety', 'trauma') && onsetRaw === 'lt1m' ? { recentTrauma: true } : {}),
+    earInfection: has(a, 'safety', 'earInfection'),
+    chronicDischarge: has(a, 'safety', 'chronicDischarge'),
+    recentTrauma: has(a, 'safety', 'trauma') && onsetRaw === 'lt1m',
     selfHarm: moodRaw === 'selfHarm',
-    ...(pulsatile && unilateral && onset === 'lt3m' ? { pulsatileNewUnilateral: true } : {}),
-    ...(b('vertigoAttacks') && (e('fullness') || e('hearingOneSide') || e('hearingBoth')) ? { menierePattern: true } : {}),
+    pulsatileNewUnilateral: pulsatile && unilateral && onset === 'lt3m',
+    menierePattern: b('vertigoAttacks') && (e('fullness') || e('hearingOneSide') || e('hearingBoth')),
   };
   const history: CaseHistory | undefined = !a.side?.length ? undefined : {
     side, onset, pattern: pulsatile ? 'pulsatile' : 'constant', character,
@@ -190,6 +190,8 @@ export interface ConsultPlan {
   referral: { who: string; when: 'now' | 'h24' | 'w2' | 'routine' } | null;
   /** programme cannot start until a clinician has seen the user */
   blocked: boolean;
+  /** the user confirmed an examination for the hard red flags now present (round 4) */
+  seen: boolean;
   sound: SoundRx;
   items: RxItem[];
 }
@@ -200,6 +202,16 @@ export const HARD_BLOCK = ['triage.selfHarm', 'triage.neuro', 'triage.vertigo', 
 /** Causes whose own treatment text already sends the user to a hearing test (no separate hearing item). */
 const HEARING_IN_CAUSE: CauseId[] = ['noiseCochlear', 'presbycusis', 'otosclerosis', 'retrocochlear', 'ssnhl'];
 
+/** Hard-block reasons in force (tier 0–1 reasons and the shared hard-block list). */
+export const hardReasons = (reasons: string[]) => reasons.filter((r) => HARD_BLOCK.includes(r));
+/** True when the user confirmed an examination for every hard-block reason now present (never for self-harm). */
+export function clinicianSeenCovers(a: Assessment | null | undefined, reasons: string[]): boolean {
+  const seenFor = a?.quick?.clinicianSeenAt ? a.quick.clinicianSeenFor ?? [] : null;
+  if (!seenFor || reasons.includes('triage.selfHarm')) return false;
+  const hard = hardReasons(reasons);
+  return hard.length > 0 && hard.every((r) => seenFor.includes(r));
+}
+
 /** The doctor's plan: likely cause, who confirms it and how soon, and the treatment items in the order to do them. */
 export function consultPlan(a: Assessment): ConsultPlan {
   const profile = buildProfile(a);
@@ -208,15 +220,22 @@ export function consultPlan(a: Assessment): ConsultPlan {
   // Round 2 (ENT): a pulsatile tinnitus is always discussed as vascular until imaging says otherwise.
   const causeId = (a.redFlags?.pulsatile ? 'vascular' : dx.primary?.id ?? 'central') as CauseId;
   const ref = topReferral(tri.reasons);
-  const blocked = tri.tier <= 1 || tri.reasons.some((r) => HARD_BLOCK.includes(r));
-  const sound = soundRx(a, profile);
+  // Round 4 (ENT): after the user confirms a clinician examined them, a hard block becomes an acknowledgement (never for self-harm).
+  const seen = clinicianSeenCovers(a, tri.reasons);
+  const blocked = !seen && (tri.tier <= 1 || tri.reasons.some((r) => HARD_BLOCK.includes(r)));
+  // Round 4 (ENT): no headphones (pitch test, hearing screen) in an infected or discharging ear — speaker sound only.
+  const earDisease = !!a.redFlags?.earInfection || !!a.redFlags?.chronicDischarge;
+  const sound0 = soundRx(a, profile);
+  const sound: SoundRx = earDisease ? { preset: sound0.preset === 'hyperacusis' ? 'hyperacusis' : 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.speaker' } : sound0;
   const items: RxItem[] = [];
   const d = profile.drivers;
   const certainty = dx.primary?.certainty ?? 'low';
 
   if (tri.reasons.includes('triage.selfHarm')) items.push({ titleKey: 'consult.rx.crisis.title', bodyKey: 'consult.rx.crisis.body', action: 'crisis' });
   // 1. Who confirms the cause (always one line; urgent ones first).
-  const who = ref?.who ?? CAUSES[causeId].who;
+  // Round 4 (ENT): a routine audiology referral must not contradict a cause whose text sends the user to ENT.
+  const causeWho = CAUSES[causeId].who;
+  const who = ref && !(ref.when === 'routine' && causeWho !== 'who.audiology') ? ref.who : ref ? 'who.entAudiology' : causeWho;
   const whenKey = ref ? DOCTOR_WHEN[ref.when] : 'consult.when.routine';
   items.push({ titleKey: 'consult.rx.doctor.title', bodyKey: 'consult.rx.doctor.body', params: { who: `@${who}`, when: `@${whenKey}` } });
   const ssnhl = tri.reasons.includes('triage.suddenHL') || tri.reasons.includes('triage.possibleSSNHL');
@@ -226,7 +245,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
     if (tri.reasons.includes('triage.neuro')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.neuro' });
     else if (tri.reasons.includes('triage.vertigo')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.vertigo' });
     if (ssnhl) items.push({ titleKey: 'consult.rx.cause.title', bodyKey: 'consult.rx.cause.ssnhl' });
-    return { dx, profile, causeId: ssnhl ? 'ssnhl' : causeId, certainty, referral: ref, blocked, sound, items };
+    return { dx, profile, causeId: ssnhl ? 'ssnhl' : causeId, certainty, referral: ref, blocked, seen, sound, items };
   }
 
   // 2. Cause-specific treatment. Round 2 (ENT): the reassuring "central" text only when nothing is still to be excluded.
@@ -237,7 +256,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
   // 3. Hearing first when hearing is down (hearing aids are the guideline treatment, before any sound therapy).
   const hearingItem: RxItem = { titleKey: 'consult.rx.hearing.title', bodyKey: a.history?.hearingAidUser ? 'consult.rx.hearing.aid' : 'consult.rx.hearing.body', action: 'hearing', minutes: 10 };
   const oneSided = a.history?.side === 'left' || a.history?.side === 'right';
-  const needsHearing = !HEARING_IN_CAUSE.includes(causeId) && (d.includes('hearingLoss') || oneSided || a.history?.onset !== 'lt3m');
+  const needsHearing = !earDisease && !HEARING_IN_CAUSE.includes(causeId) && (d.includes('hearingLoss') || oneSided || a.history?.onset !== 'lt3m');
   if (needsHearing && d.includes('hearingLoss')) items.push(hearingItem);
   // 4. Sound therapy, tuned to the user's own tinnitus when it has a pitch.
   if (sound.needsPitch) {
@@ -248,7 +267,8 @@ export function consultPlan(a: Assessment): ConsultPlan {
   } else if (sound.preset === 'hyperacusis') {
     items.push({ titleKey: 'consult.rx.hyper.title', bodyKey: 'consult.rx.hyper.body', action: 'sound', minutes: 60 });
   } else if (sound.preset === 'enrichment') {
-    const body = sound.whyKey === 'consult.sound.why.aid' ? 'consult.rx.enrichment.aid'
+    const body = sound.whyKey === 'consult.sound.why.speaker' ? 'consult.rx.enrichment.speaker'
+      : sound.whyKey === 'consult.sound.why.aid' ? 'consult.rx.enrichment.aid'
       : sound.whyKey === 'consult.sound.why.hearingAtPitch' ? 'consult.rx.enrichment.hearingAtPitch'
       : sound.whyKey === 'consult.sound.why.tooHigh' ? 'consult.rx.enrichment.tooHigh'
         : sound.pitchHz ? 'consult.rx.enrichment.tuned' : 'consult.rx.enrichment.body';
@@ -262,7 +282,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
   // 6. The brain side: CBT is the treatment with the strongest evidence for the distress tinnitus causes.
   const sev = a.quick?.severity ?? 2;
   items.push({ titleKey: 'consult.rx.cbt.title', bodyKey: sev >= 3 ? 'consult.rx.cbt.bodyStrong' : 'consult.rx.cbt.body', minutes: sev >= 3 ? 15 : 10 });
-  return { dx, profile, causeId, certainty, referral: ref, blocked, sound, items };
+  return { dx, profile, causeId, certainty, referral: ref, blocked, seen, sound, items };
 }
 
 /** Programme sound preference derived from the plan (single source of truth for consultation, programme and player). */

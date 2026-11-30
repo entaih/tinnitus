@@ -18,7 +18,7 @@ const fmtDb = (v: number) => `${Math.round(v) > 0 ? '+' : ''}${Math.round(v)}`;
 function earRow(h: HearingScreenResult, ear: 'left' | 'right'): string | null {
   const cells = SCREENING_FREQS.map((f) => {
     const p = h.thresholds.find((x) => x.ear === ear && x.freq === f);
-    return p ? fmtDb(p.levelDb) : '—';
+    return p ? (p.notHeard ? 'NR' : fmtDb(p.levelDb)) : '—';
   });
   if (cells.every((c) => c === '—')) return null;
   return `${SCREENING_FREQS.map((f) => (f >= 1000 ? `${f / 1000}k` : `${f}`)).join('/')} Hz: ${cells.join('/')}`;
@@ -28,9 +28,12 @@ function earRow(h: HearingScreenResult, ear: 'left' | 'right'): string | null {
 function asymmetryDetail(h: HearingScreenResult): string {
   const out: string[] = [];
   for (const f of SCREENING_FREQS) {
-    const l = h.thresholds.find((x) => x.ear === 'left' && x.freq === f)?.levelDb;
-    const r = h.thresholds.find((x) => x.ear === 'right' && x.freq === f)?.levelDb;
-    if (l != null && r != null && Math.abs(l - r) >= 10) out.push(`${f} Hz: ${Math.round(Math.abs(l - r))} dB`);
+    const lp = h.thresholds.find((x) => x.ear === 'left' && x.freq === f);
+    const rp = h.thresholds.find((x) => x.ear === 'right' && x.freq === f);
+    if (!lp || !rp) continue;
+    const d = Math.round(Math.abs(lp.levelDb - rp.levelDb));
+    if (lp.notHeard !== rp.notHeard) out.push(`${f} Hz: ≥${d} dB (NR)`);
+    else if (!lp.notHeard && d >= 10) out.push(`${f} Hz: ${d} dB`);
   }
   return out.join(', ');
 }
@@ -66,7 +69,7 @@ export function audioReportLines(a: Assessment, t: TFn): string[] {
     }));
     if (mode !== 'both' && hearingAsymmetry(a)) lines.push(t('psy.rep.hear.asym', { d: asymmetryDetail(h) || '—' }));
     if (noiseNotch(a)) lines.push(t('psy.rep.hear.notch'));
-    const notHeard = SCREENING_FREQS.filter((f) => ears.some((ear) => !h.thresholds.some((x) => x.ear === ear && x.freq === f)));
+    const notHeard = SCREENING_FREQS.filter((f) => ears.some((ear) => h.thresholds.some((x) => x.ear === ear && x.freq === f && x.notHeard) || !h.thresholds.some((x) => x.ear === ear && x.freq === f)));
     if (notHeard.length && h.thresholds.length) lines.push(t('psy.rep.hear.notHeard', { f: notHeard.join(', ') }));
   }
 

@@ -10,7 +10,7 @@ import { compareDxSnapshot, diagnose, diagnosisStatement, snapshotOf, type DxDel
 import { journeyRemaining } from '@/clinical/journey';
 import { useJourney } from '@/hooks/useJourney';
 import { programGate } from '@/components/assess/programGate';
-import { Collapsible, GlossaryTerm, useGlossary } from '@/components/home';
+import { CheckRow, Collapsible, GlossaryTerm, useGlossary } from '@/components/home';
 import { useTheme } from '@/theme';
 import { rankCauses, confirmatoryTests } from '@/clinical/causes';
 import { computeTriage } from '@/clinical/engine';
@@ -57,7 +57,7 @@ export default function ResultsScreen() {
   const [simple, setSimple] = useState(() => !raised);
 
   const tier = assessment ? computeTriage(assessment).tier : null;
-  const gate = programGate(profile, tier);
+  const gate = programGate(profile, tier, assessment);
   const canStart = !gate.blocked;
 
   /** Preliminary diagnosis + its comparison with the snapshot taken the last time this screen opened ("kesinlik arttı"). */
@@ -86,8 +86,9 @@ export default function ResultsScreen() {
     setProgram(generateProgram(profile, prefs));
     router.replace('/(tabs)');
   };
-  /** Tier 2 / pulsatile: the programme may start alongside the referral; a one-tap reminder replaces the old checkbox gate. */
-  const startProgram = doStart;
+  /** Round 4 (ENT): tier 2 / pulsatile — the programme starts only after the same appointment confirmation as the consultation. */
+  const [ackAppointment, setAckAppointment] = useState(false);
+  const startProgram = () => { if (gate.needsAck && !ackAppointment) return; doStart(); };
 
   const thi = useMemo(() => {
     const r = assessment?.questionnaires.find((q) => q.id === 'THI');
@@ -211,8 +212,8 @@ export default function ResultsScreen() {
         <Text variant="bodySmall" tone="danger" center>{t('simple.blocked.body')}</Text>
       ) : (
         <>
-          {gate.needsAck ? <Text variant="bodySmall" tone="warning" center>{t('simple.ack.inline')}</Text> : null}
-          <Button title={t('simple.start')} icon={<ArrowRight size={18} color={colors.onPrimary} />} onPress={startProgram} />
+          {gate.needsAck ? <CheckRow checked={ackAppointment} label={t('consult.ack.appointment')} onToggle={() => setAckAppointment((v) => !v)} /> : null}
+          <Button title={t('simple.start')} disabled={gate.needsAck && !ackAppointment} icon={<ArrowRight size={18} color={gate.needsAck && !ackAppointment ? colors.textMuted : colors.onPrimary} />} onPress={startProgram} />
         </>
       )}
     </View>
