@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Share, View, Alert } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -88,7 +88,13 @@ export default function ResultsScreen() {
   };
   /** Round 4 (ENT): tier 2 / pulsatile — the programme starts only after the same appointment confirmation as the consultation. */
   const [ackAppointment, setAckAppointment] = useState(false);
-  const startProgram = () => { if (gate.needsAck && !ackAppointment) return; doStart(); };
+  const startProgram = () => {
+    if (gate.needsAck && !ackAppointment) {
+      Alert.alert(t('consult.ack.appointment'), t('results.program.ackWhy'), [{ text: t('common.cancel'), style: 'cancel' }, { text: t('consult.ack.confirm'), onPress: () => { setAckAppointment(true); doStart(); } }]);
+      return;
+    }
+    doStart();
+  };
 
   const thi = useMemo(() => {
     const r = assessment?.questionnaires.find((q) => q.id === 'THI');
@@ -209,7 +215,11 @@ export default function ResultsScreen() {
   ) : (
     <View style={{ gap: space[1] }}>
       {gate.blocked ? (
-        <Text variant="bodySmall" tone="danger" center>{t('simple.blocked.body')}</Text>
+        <>
+          <Text variant="bodySmall" tone="danger" center>{t('simple.blocked.body')}</Text>
+          {profile?.triageReasons.includes('triage.selfHarm') ? null : <Button variant="ghost" title={t('consult.cta.clinicianSeen')} onPress={() => useClinical.getState().markClinicianSeen()} />}
+          <Button variant="ghost" title={t('consult.home.row')} onPress={() => router.push('/consult?report=1')} />
+        </>
       ) : (
         <>
           {gate.needsAck ? <CheckRow checked={ackAppointment} label={t('consult.ack.appointment')} onToggle={() => setAckAppointment((v) => !v)} /> : null}
@@ -230,7 +240,7 @@ export default function ResultsScreen() {
           profile={profile}
           gate={gate}
           plan={plan ? { weeks: plan.weeks, min: plan.min } : null}
-          onStart={program ? () => router.replace('/(tabs)') : doStart}
+          onStart={program ? () => router.replace('/(tabs)') : startProgram}
           hasProgram={!!program}
           onDetails={() => setSimple(false)}
         />

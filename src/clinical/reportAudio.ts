@@ -59,7 +59,8 @@ export function audioReportLines(a: Assessment, t: TFn): string[] {
     const p = pta4(a);
     if (p != null) {
       const hl = toHlEstimate(p);
-      lines.push(t('psy.rep.hear.pta', { raw: fmtDb(p), hl, lo: hl - SCREEN_HL_UNCERTAINTY_DB, hi: hl + SCREEN_HL_UNCERTAINTY_DB }));
+      const nr = h.thresholds.some((x) => x.notHeard && [500, 1000, 2000, 4000].includes(x.freq));
+      lines.push(nr ? t('psy.rep.hear.ptaNr', { hl }) : t('psy.rep.hear.pta', { raw: fmtDb(p), hl, lo: hl - SCREEN_HL_UNCERTAINTY_DB, hi: hl + SCREEN_HL_UNCERTAINTY_DB }));
     }
     lines.push(t('psy.rep.hear.meta', {
       mode: t(`psy.hear.mode.${mode}`),

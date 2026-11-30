@@ -41,7 +41,12 @@ function markStopped() {
   }
 }
 
+/** Round 5: the programme task the current sound belongs to (set by the player), so every log line can carry it. */
+let activeTaskKey: string | null = null;
+
 export const mixer = {
+  setTask(key: string | null) { activeTaskKey = key; },
+  task(): string | null { return activeTaskKey; },
   get state() { return state; },
   get master() { return state.master; },
   level: (id: string) => state.levels[id] ?? 1,

@@ -13,7 +13,7 @@ import { today, useClinical } from '@/store/clinical';
 import { useProfile } from '@/hooks/useProfile';
 import { programPosition, taskKey } from '@/clinical/program';
 import { topReferral } from '@/clinical/journey';
-import { clinicianSeenCovers } from '@/clinical/consult';
+import { residualReasons } from '@/clinical/consult';
 
 function greetingKey(h: number) {
   if (h < 6) return 'home.greeting.night';
@@ -47,9 +47,11 @@ export default function HomeScreen() {
   const dateLabel = formatDate(now.toISOString(), locale, { weekday: 'long', day: 'numeric', month: 'long' });
 
   // Round 4 (ENT): hidden once the user confirmed an examination for every hard red flag now present.
-  const showUrgent = !!profile && profile.triage === 'urgent' && !redFlagAcknowledgedAt && !clinicianSeenCovers(merged, profile.triageReasons);
+  const openReasons = profile ? residualReasons(merged, profile.triageReasons) : [];
+  const openRef = topReferral(openReasons);
+  const showUrgent = !!profile && !!openRef && ['now', 'h24', 'w2'].includes(openRef.when) && !(redFlagAcknowledgedAt && openRef.when === 'w2');
   const selfHarm = !!profile?.triageReasons.includes('triage.selfHarm');
-  const urgentRef = profile ? topReferral(profile.triageReasons) : null;
+  const urgentRef = openRef;
 
   // Today's plan: budgeted, at most 3 numbered steps (or the short split after missed days). Background sound is a
   // separate row, never the "next" step, and does not count as active minutes. Memoised on the programme and the day.
@@ -163,13 +165,18 @@ export default function HomeScreen() {
                   <View style={{ width: 36, height: 36, borderRadius: radius.sm, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>{taskIcon(nextTask.type, '#FFFFFF')}</View>
                   <View style={{ flex: 1 }}>
                     <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('session.next')}</Text>
-                    <Text variant="bodyStrong" style={{ color: '#FFFFFF' }} numberOfLines={1}>{taskTitle(t, nextTask)}</Text>
+                    <Text variant="bodyStrong" style={{ color: '#FFFFFF' }} numberOfLines={3}>{taskTitle(t, nextTask)}</Text>
                   </View>
                   <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)' }}>{taskMeta(t, nextTask)}</Text>
                 </View>
                 ) : null}
                 {/* Patient round 2: one tap from Home into the step itself (the session list stays behind "Programı gör"). */}
-                <Button title={t('home.startStep', { min: nextTask.minutes })} icon={<ArrowRight size={18} color={colors.primary} />} variant="inverse" onPress={() => openTask(nextTask, taskKey(pos.week, pos.day, nextTask.id))} />
+                {/* Round 5 (ENT): a new urgent red flag pauses the programme until a doctor has seen the user. */}
+                {openRef && (openRef.when === 'now' || openRef.when === 'h24') ? (
+                  <Text variant="bodyStrong" style={{ color: '#FFFFFF' }}>{t('home.blockedHero')}</Text>
+                ) : (
+                  <Button title={t('home.startStep', { min: nextTask.minutes })} icon={<ArrowRight size={18} color={colors.primary} />} variant="inverse" onPress={() => openTask(nextTask, taskKey(pos.week, pos.day, nextTask.id))} />
+                )}
                 {!reentry ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('home.short')} accessibilityHint={t('session.short.hint')} onPress={() => router.push('/session?short=1')} style={({ pressed }) => ({ minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: space[3], opacity: pressed ? 0.7 : 1 })}>
                     <Text variant="bodySmall" style={{ color: '#FFFFFF', textDecorationLine: 'underline' }}>{t('home.short')}</Text>

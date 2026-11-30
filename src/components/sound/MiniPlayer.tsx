@@ -11,6 +11,7 @@ import { describeSpec } from '@/audio/sounds';
 import { presetById } from '@/audio/presets';
 import { useClinical } from '@/store/clinical';
 import { formatClock, mixer, useSoundEngine, useTicker } from './useSoundEngine';
+import { completeSoundTaskIfReached } from './soundTask';
 
 /** Persistent bar shown at the bottom of the Sound tab while something is loaded in the engine. */
 export function MiniPlayer() {
@@ -30,7 +31,10 @@ export function MiniPlayer() {
 
   const stop = () => {
     const minutes = mixer.takeElapsedMinutes();
-    if (minutes > 0) logSession({ type: 'sound', minutes, detail: JSON.stringify({ preset: eng.presetId ?? first.id, layers: eng.layers.map((l) => l.id) }) });
+    const taskKey = mixer.task();
+    if (minutes > 0) logSession({ type: 'sound', minutes, detail: JSON.stringify({ preset: eng.presetId ?? first.id, taskKey: taskKey ?? undefined, layers: eng.layers.map((l) => l.id) }) });
+    completeSoundTaskIfReached(taskKey);
+    mixer.setTask(null);
     void mixer.stopAll();
   };
 

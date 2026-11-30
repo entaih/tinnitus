@@ -132,7 +132,9 @@ export const useClinical = create<ClinicalState>()(
       markClinicianSeen: () => set((s) => {
         const m = mergedLatest(s.assessments);
         const seenFor = m ? hardReasons(computeTriage(m).reasons) : [];
-        return { assessments: updateLatest(s.assessments, (a) => (a.quick ? { ...a, quick: { ...a.quick, clinicianSeenAt: new Date().toISOString(), clinicianSeenFor: seenFor } } : a)) };
+        const target = [...s.assessments].reverse().find((x) => x.quick);
+        if (!target) return {};
+        return { assessments: s.assessments.map((a) => (a.id === target.id && a.quick ? { ...a, quick: { ...a.quick, clinicianSeenAt: new Date().toISOString(), clinicianSeenFor: seenFor } } : a)) };
       }),
       markPreviewSeen: () => set((s) => ({ assessments: updateLatest(s.assessments, (a) => (a.previewSeenAt ? a : { ...a, previewSeenAt: new Date().toISOString() })) })),
       markSoundTry: () => set((s) => ({ assessments: updateLatest(s.assessments, (a) => (a.soundTryAt ? a : { ...a, soundTryAt: new Date().toISOString() })) })),

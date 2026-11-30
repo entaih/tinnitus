@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { View, Alert } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Banner, Button, Card, Chip, Disclaimer, EvidenceChip, OptionCard, Screen, SectionHeader, SeverityBadge, Text, useCitation } from '@/components';
 import { RationaleList } from '@/components/home';
@@ -33,7 +33,12 @@ export default function ProgramSetup() {
 
   const generate = () => { if (profile) setPreview(generateProgram(profile, prefs)); };
   // A fresh programme from setup is always the full dose; the stored prefs let the programme screen change the dose later.
-  const save = () => { if (preview) { setProgramPrefs(prefs); setProgram(preview); router.replace('/program'); } };
+  const commit = () => { if (preview) { setProgramPrefs(prefs); setProgram(preview); router.replace('/program'); } };
+  // Round 5 (ENT): the appointment confirmation also guards programme setup.
+  const save = () => {
+    if (gate.needsAck) Alert.alert(t('consult.ack.appointment'), t('results.program.ackWhy'), [{ text: t('common.cancel'), style: 'cancel' }, { text: t('consult.ack.confirm'), onPress: commit }]);
+    else commit();
+  };
 
   if (!profile) {
     return (

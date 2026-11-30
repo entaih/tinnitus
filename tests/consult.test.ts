@@ -28,7 +28,10 @@ test('C2 noise + high ringing → noise-related cause, pitch first, then notched
   assert.equal(plan.blocked, false);
   assert.ok(plan.sound.needsPitch);
   assert.ok(plan.items.some((i) => i.action === 'pitch'));
-  const tuned = consultPlan({ ...a, ...pitch(6000) });
+  // round 5 (audiologist): without a hearing screen → tuned enrichment; with a reliable screen heard at the pitch → notched
+  assert.equal(consultPlan({ ...a, ...pitch(6000) }).sound.whyKey, 'consult.sound.why.needsScreen');
+  const okScreen: Assessment['hearing'] = { date: '2026-11-29', ambientOk: true, calibrated: false, mode: 'separate', reliability: 'ok', thresholds: [4000, 6000, 8000].flatMap((f) => [{ ear: 'left' as const, freq: f, levelDb: -60 }, { ear: 'right' as const, freq: f, levelDb: -60 }]) };
+  const tuned = consultPlan({ ...a, ...pitch(6000), hearing: okScreen });
   assert.equal(tuned.sound.preset, 'notched');
   assert.equal(programSoundOf(tuned), 'notched');
   assert.equal(consultPlan({ ...a, ...pitch(6000, 'medium') }).sound.preset, 'enrichment', 'medium confidence → tuned enrichment');

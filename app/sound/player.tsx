@@ -21,10 +21,11 @@ import { PRESETS, presetById, resolveNamedPreset, resolveSpec, type NamedPreset 
 import { useMixingPoint, useOnceFlag } from '@/audio/mixingPoint';
 import { hyperacusisCeilingDb } from '@/audio/examTests';
 import { notchedPresetEligible } from '@/audio/psychoacoustics';
+import { completeSoundTaskIfReached, loggedMinutesToday } from '@/components/sound/soundTask';
 import { dbToGain } from '@/audio/dsp';
 import { HYPER_COMFORT_START_DB, NIGHT_SLEEP_TIMER_MINUTES, TRIAL_DETAIL, TRIAL_SECONDS, TUNE_BAND_LEVEL, comfortGain, hyperNudgeIntervalWeeks, hyperStartDb, resolveTargetMinutes, shouldNudgeComfort, sleepTimerFor, stepComfortDb, trialFinished, tuneFor } from '@/audio/tuning';
 
-type Params = { preset?: string; spec?: string; id?: string; octaves?: string; taskKey?: string; minutes?: string; trial?: string; hp?: string; ok?: string };
+type Params = { timer?: string; preset?: string; spec?: string; id?: string; octaves?: string; taskKey?: string; minutes?: string; trial?: string; hp?: string; ok?: string };
 const NAMED: NamedPreset[] = ['enrichment', 'sleep', 'hyperacusis', 'notched', 'ri', 'custom'];
 const KEEP_AWAKE_TAG = 'dingin.player';
 const TUNED_LAYER_ID = 'narrowband.pitch';
@@ -109,11 +110,7 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
   const [done, setDone] = useState(false);
   // Round 4: today's minutes already logged for this task (earlier visits) count towards the target.
   const loggedToday = useMemo(() => {
-    if (!taskKey) return 0;
-    const day = new Date().toISOString().slice(0, 10);
-    return useClinical.getState().sessions
-      .filter((s) => s.type === 'sound' && s.date.slice(0, 10) === day && (s.detail ?? '').includes(`"taskKey":"${taskKey}"`))
-      .reduce((n, s) => n + s.minutes, 0);
+    return taskKey ? loggedMinutesToday(taskKey) : 0;
   }, [taskKey]);
   const played = useRef({ sec: loggedToday * 60, last: null as number | null });
   useEffect(() => {
@@ -139,7 +136,13 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
     setLoading(true);
     // Night timer (Sprint 3 C3): the sleep preset opened inside the quiet hours starts with a 45-minute timer. The trial has no timer; it stops itself at 60 s.
     // Round 2 (audiologist): the hyperacusis sound runs for hours in the background — never stopped at the daily target.
-    const timer = trial || presetName === 'hyperacusis' ? null : sleepTimerFor(presetName, new Date().getHours(), nightStart, nightEnd, resolved.timerMinutes);
+    const timer = trial || presetName === 'hyperacusis' || params.timer === 'none' ? null : sleepTimerFor(presetName, new Date().getHours(), nightStart, nightEnd, resolved.timerMinutes);
+    // Round 5 (audiologist): log the previous sound's minutes under ITS task before another sound loads.
+    const prevKey = mixer.task();
+    const prevMin = mixer.takeElapsedMinutes();
+    if (prevMin > 0 && !trial) logSession({ type: 'sound', minutes: prevMin, detail: JSON.stringify({ preset: eng.presetId ?? 'custom', taskKey: prevKey ?? undefined }) });
+    completeSoundTaskIfReached(prevKey);
+    mixer.setTask(taskKey ?? null);
     return mixer.load(resolved.layers, Math.min(resolved.volume, maxVolume), timer, resolved.titleKey, resolved.presetId ?? null)
       .then(() => true)
       .catch((e) => { console.warn('player load failed', e); return false; })
@@ -160,10 +163,11 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
 
   // Keep the screen awake while playing (Android Expo Go stops background audio after ~3 min with the screen off).
   useEffect(() => {
-    if (eng.isPlaying) void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    // Round 5: the screen stays on only inside Expo Go (background audio works in the store build); never in sleep mode.
+    if (eng.isPlaying && Constants.appOwnership === 'expo' && !sleepMode) void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
     else void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
     return () => { void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {}); };
-  }, [eng.isPlaying]);
+  }, [eng.isPlaying, sleepMode]);
 
   // Session logging on pause / stop / unmount.
   const detailRef = useRef('');

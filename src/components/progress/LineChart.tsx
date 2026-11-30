@@ -32,6 +32,7 @@ const PAD = { top: 8, right: 8, bottom: 22, left: 30 };
  */
 export function LineChart({ series, xMin, xMax, yMin, yMax, bands = [], hLines = [], xLabels = [], yLabels = [], height = 180 }: Props) {
   const { colors } = useTheme();
+  const textScale = useSettings((st) => st.textScale ?? 1);
   const reduce = useSettings((s) => s.reduceMotion);
   const [width, setWidth] = useState(0);
   const reveal = useSharedValue(reduce ? 1 : 0);
@@ -59,7 +60,7 @@ export function LineChart({ series, xMin, xMax, yMin, yMax, bands = [], hLines =
           {yLabels.map((l, i) => (
             <G key={`y${i}`}>
               <Line x1={PAD.left} x2={PAD.left + plotW} y1={sy(l.value)} y2={sy(l.value)} stroke={colors.chart.grid} strokeWidth={1} />
-              <SvgText x={PAD.left - 6} y={sy(l.value) + 4} fontSize={11} fill={colors.textMuted} textAnchor="end">{l.label}</SvgText>
+              <SvgText x={PAD.left - 6} y={sy(l.value) + 4} fontSize={Math.round(11 * textScale)} fill={colors.textMuted} textAnchor="end">{l.label}</SvgText>
             </G>
           ))}
           {hLines.map((h, i) => (
@@ -79,7 +80,7 @@ export function LineChart({ series, xMin, xMax, yMin, yMax, bands = [], hLines =
             })}
           </G>
           {xLabels.map((l, i) => (
-            <SvgText key={`x${i}`} x={sx(l.value)} y={height - 6} fontSize={11} fill={colors.textMuted} textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}>{l.label}</SvgText>
+            <SvgText key={`x${i}`} x={sx(l.value)} y={height - 6} fontSize={Math.round(11 * textScale)} fill={colors.textMuted} textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}>{l.label}</SvgText>
           ))}
           <Line x1={PAD.left} x2={PAD.left + plotW} y1={PAD.top + plotH} y2={PAD.top + plotH} stroke={colors.border} strokeWidth={1} />
         </Svg>

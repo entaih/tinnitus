@@ -191,6 +191,7 @@ export const psychoStrings = {
     'psy.mml.result.notMaskable': 'Çınlama güvenli düzeyde tamamen maskelenmedi. Bu da bir bulgudur; ses zenginleştirme yine de kısmi rahatlama sağlayabilir.',
     'psy.mml.result.hint': 'Düşük bir maskeleme düzeyi, ses zenginleştirmenin daha hafif bir düzeyde yeterli olabileceğini düşündürür. Bu değer rezidüel inhibisyon testinde kullanılır.',
     'psy.mml.continueRi': 'Rezidüel inhibisyona geç',
+    'psy.mml.doneNoRi': 'Bitti, testlere dön',
 
     // residual inhibition
     'psy.ri.title': 'Rezidüel inhibisyon',
@@ -299,6 +300,7 @@ export const psychoStrings = {
     'psy.rep.header': 'Akustik ölçümler: kalibre edilmemiş akıllı telefon + kullanıcı kulaklığı; birimler dB re cihaz tam ölçeği (dBFS) ya da dB SL; dB HL DEĞİLDİR; belirsizlik ≥ ±{unc} dB. Protokol sürümü {v}.',
     'psy.rep.hear.ear': 'İşitme taraması, {ear} (dBFS): {rows}',
     'psy.rep.hear.pta': 'PTA4 kötü kulak: {raw} dBFS; kaba dB HL tahmini ≈ {hl} dB ({lo}–{hi}); klinik odyogram gerekir',
+    'psy.rep.hear.ptaNr': 'Dört frekans ortalaması (kötü kulak): ≥ {hl} dB HL (tahmin; en az bir frekans tavanda duyulmadı)',
     'psy.rep.hear.meta': 'Tarama yöntemi: mod {mode}; kulaklık doğrulandı: {hp}; yakalama güvenilirliği: {rel}; ortam kontrolü: {amb}; ≥ 3 kHz warble ton; 5 dB yukarı / 10 dB aşağı',
     'psy.rep.yes': 'evet',
     'psy.rep.no': 'hayır',
@@ -516,6 +518,7 @@ export const psychoStrings = {
     'psy.mml.result.notMaskable': 'The tinnitus was not fully masked at a safe level. This is a finding too; sound enrichment may still give partial relief.',
     'psy.mml.result.hint': 'A low masking level suggests sound enrichment may be sufficient at a softer level. This value is used in the residual inhibition test.',
     'psy.mml.continueRi': 'Go to residual inhibition',
+    'psy.mml.doneNoRi': 'Done, back to tests',
 
     'psy.ri.title': 'Residual inhibition',
     'psy.ri.intro.body': 'You will listen to noise for one minute; 2 seconds after it stops, and then every 5 seconds, you rate how loud your tinnitus is and confirm the rating. It takes at most 4 minutes.',
@@ -617,6 +620,7 @@ export const psychoStrings = {
     'psy.rep.header': 'Acoustic measures: uncalibrated smartphone + the user\'s own earphones; units are dB re device full scale (dBFS) or dB SL; NOT dB HL; uncertainty ≥ ±{unc} dB. Protocol version {v}.',
     'psy.rep.hear.ear': 'Hearing screen, {ear} (dBFS): {rows}',
     'psy.rep.hear.pta': 'PTA4 worse ear: {raw} dBFS; rough dB HL estimate ≈ {hl} dB ({lo}–{hi}); a clinical audiogram is required',
+    'psy.rep.hear.ptaNr': 'Four-frequency average (worse ear): ≥ {hl} dB HL (estimate; at least one frequency not heard at the ceiling)',
     'psy.rep.hear.meta': 'Screening method: mode {mode}; headphones verified: {hp}; catch-trial reliability: {rel}; room check: {amb}; warble tones ≥ 3 kHz; 5 dB up / 10 dB down',
     'psy.rep.yes': 'yes',
     'psy.rep.no': 'no',

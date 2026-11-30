@@ -164,6 +164,8 @@ export function soundRx(a: Assessment, profile: Profile): SoundRx {
   if (pitch == null) return { preset: notchCandidate ? 'notched' : 'enrichment', needsPitch: true, whyKey: 'consult.sound.why.findPitch' };
   if (pitch > TONAL_MAX_HZ) return { preset: 'enrichment', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.tooHigh' };
   if (notchCandidate && a.psycho?.pitchConfidence === 'high' && hearingAtPitch(a, pitch)?.reduced) return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.hearingAtPitch', pitchHz: Math.round(pitch) };
+  // Round 5 (audiologist): no screen (or an unreliable one) → tuned enrichment; the hearing screen can unlock notched sound.
+  if (notchCandidate && a.psycho?.pitchConfidence === 'high' && hearingAtPitch(a, pitch)?.reduced !== false) return { preset: 'enrichment', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.needsScreen' };
   if (notchCandidate && a.psycho?.pitchConfidence === 'high') return { preset: 'notched', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.notched' };
   const tuned = a.psycho?.pitchConfidence !== 'low';
   return { preset: 'enrichment', needsPitch: false, ...(tuned ? { pitchHz: Math.round(pitch) } : {}), whyKey: tuned ? 'consult.sound.why.tuned' : 'consult.sound.why.enrichment' };
@@ -194,6 +196,8 @@ export interface ConsultPlan {
   seen: boolean;
   sound: SoundRx;
   items: RxItem[];
+  /** i18n key of the plain headline (consult.lay.*) */
+  layKey: string;
 }
 
 const DOCTOR_WHEN: Record<string, string> = { now: 'consult.when.now', h24: 'consult.when.h24', w2: 'consult.when.w2', routine: 'consult.when.routine' };
@@ -204,6 +208,12 @@ const HEARING_IN_CAUSE: CauseId[] = ['noiseCochlear', 'presbycusis', 'otoscleros
 
 /** Hard-block reasons in force (tier 0–1 reasons and the shared hard-block list). */
 export const hardReasons = (reasons: string[]) => reasons.filter((r) => HARD_BLOCK.includes(r));
+/** Reasons not covered by the user's "examined" confirmation (all reasons when there is none). */
+export function residualReasons(a: Assessment | null | undefined, reasons: string[]): string[] {
+  const seenFor = a?.quick?.clinicianSeenAt ? a.quick.clinicianSeenFor ?? [] : [];
+  return reasons.filter((r) => !seenFor.includes(r));
+}
+
 /** True when the user confirmed an examination for every hard-block reason now present (never for self-harm). */
 export function clinicianSeenCovers(a: Assessment | null | undefined, reasons: string[]): boolean {
   const seenFor = a?.quick?.clinicianSeenAt ? a.quick.clinicianSeenFor ?? [] : null;
@@ -219,7 +229,8 @@ export function consultPlan(a: Assessment): ConsultPlan {
   const tri = computeTriage(a);
   // Round 2 (ENT): a pulsatile tinnitus is always discussed as vascular until imaging says otherwise.
   const causeId = (a.redFlags?.pulsatile ? 'vascular' : dx.primary?.id ?? 'central') as CauseId;
-  const ref = topReferral(tri.reasons);
+  // Round 5 (ENT): after an examination, the referral line follows what is still open.
+  const ref = topReferral(residualReasons(a, tri.reasons));
   // Round 4 (ENT): after the user confirms a clinician examined them, a hard block becomes an acknowledgement (never for self-harm).
   const seen = clinicianSeenCovers(a, tri.reasons);
   const blocked = !seen && (tri.tier <= 1 || tri.reasons.some((r) => HARD_BLOCK.includes(r)));
@@ -230,6 +241,8 @@ export function consultPlan(a: Assessment): ConsultPlan {
   const items: RxItem[] = [];
   const d = profile.drivers;
   const certainty = dx.primary?.certainty ?? 'low';
+  /** Round 5 (ENT): a new hearing drop is not headlined as the reassuring "central" picture. */
+  const newHearingDrop = tri.reasons.includes('triage.recentHearingDrop') || tri.reasons.includes('triage.recentUnilateralHL');
 
   if (tri.reasons.includes('triage.selfHarm')) items.push({ titleKey: 'consult.rx.crisis.title', bodyKey: 'consult.rx.crisis.body', action: 'crisis' });
   // 1. Who confirms the cause (always one line; urgent ones first).
@@ -245,11 +258,11 @@ export function consultPlan(a: Assessment): ConsultPlan {
     if (tri.reasons.includes('triage.neuro')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.neuro' });
     else if (tri.reasons.includes('triage.vertigo')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.vertigo' });
     if (ssnhl) items.push({ titleKey: 'consult.rx.cause.title', bodyKey: 'consult.rx.cause.ssnhl' });
-    return { dx, profile, causeId: ssnhl ? 'ssnhl' : causeId, certainty, referral: ref, blocked, seen, sound, items };
+    return { dx, profile, causeId: ssnhl ? 'ssnhl' : causeId, certainty, referral: ref, blocked, seen, sound, items, layKey: `consult.lay.${ssnhl ? 'ssnhl' : causeId}` };
   }
 
   // 2. Cause-specific treatment. Round 2 (ENT): the reassuring "central" text only when nothing is still to be excluded.
-  const causeBody = causeId !== 'central' ? `consult.rx.cause.${causeId}`
+  const causeBody = a.redFlags?.earInfection ? 'consult.rx.cause.earInfection' : causeId !== 'central' ? `consult.rx.cause.${causeId}`
     : dx.differentials.length || tri.tier <= 3 || a.history?.earFullness || a.causeAnswers?.blockedAfterCold || a.causeAnswers?.autophony ? 'consult.rx.cause.centralCheck'
       : d.includes('hearingLoss') ? 'consult.rx.cause.centralHearing' : 'consult.rx.cause.central';
   items.push({ titleKey: 'consult.rx.cause.title', bodyKey: causeBody });
@@ -270,19 +283,20 @@ export function consultPlan(a: Assessment): ConsultPlan {
     const body = sound.whyKey === 'consult.sound.why.speaker' ? 'consult.rx.enrichment.speaker'
       : sound.whyKey === 'consult.sound.why.aid' ? 'consult.rx.enrichment.aid'
       : sound.whyKey === 'consult.sound.why.hearingAtPitch' ? 'consult.rx.enrichment.hearingAtPitch'
+      : sound.whyKey === 'consult.sound.why.needsScreen' ? 'consult.rx.enrichment.needsScreen'
       : sound.whyKey === 'consult.sound.why.tooHigh' ? 'consult.rx.enrichment.tooHigh'
         : sound.pitchHz ? 'consult.rx.enrichment.tuned' : 'consult.rx.enrichment.body';
     items.push({ titleKey: 'consult.rx.enrichment.title', bodyKey: body, params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });
   }
   // 5. Driver-specific add-ons.
-  if (needsHearing && !d.includes('hearingLoss')) items.push(hearingItem);
+  if ((needsHearing || sound.whyKey === 'consult.sound.why.needsScreen') && !d.includes('hearingLoss')) items.push(sound.whyKey === 'consult.sound.why.needsScreen' ? { ...hearingItem, bodyKey: 'consult.rx.hearing.unlockNotch' } : hearingItem);
   if (d.includes('somatic')) items.push({ titleKey: 'consult.rx.somatic.title', bodyKey: 'consult.rx.somatic.body', minutes: 10 });
   if (d.includes('insomnia')) items.push({ titleKey: 'consult.rx.sleep.title', bodyKey: 'consult.rx.sleep.body', minutes: 10 });
   if (a.quick?.mood) items.push({ titleKey: 'consult.rx.mood.title', bodyKey: 'consult.rx.mood.body', action: 'mood', minutes: 1 });
   // 6. The brain side: CBT is the treatment with the strongest evidence for the distress tinnitus causes.
   const sev = a.quick?.severity ?? 2;
   items.push({ titleKey: 'consult.rx.cbt.title', bodyKey: sev >= 3 ? 'consult.rx.cbt.bodyStrong' : 'consult.rx.cbt.body', minutes: sev >= 3 ? 15 : 10 });
-  return { dx, profile, causeId, certainty, referral: ref, blocked, seen, sound, items };
+  return { dx, profile, causeId, certainty, referral: ref, blocked, seen, sound, items, layKey: causeId === 'central' && newHearingDrop ? 'consult.lay.newHearingDrop' : `consult.lay.${causeId}` };
 }
 
 /** Programme sound preference derived from the plan (single source of truth for consultation, programme and player). */

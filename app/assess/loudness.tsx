@@ -31,6 +31,9 @@ export default function LoudnessScreen() {
   /** `?from=dx`: opened from the diagnosis card; the result returns to the results screen (no chaining into the MML). */
   const fromDx = params.from === 'dx';
   const { assessment } = useProfile();
+  /** Round 5 (audiologist): one-sided tinnitus → same contralateral ear as the pitch match. */
+  const side = assessment?.history?.side;
+  const stimEar: 'left' | 'right' | undefined = side === 'left' ? 'right' : side === 'right' ? 'left' : undefined;
   const pitchHz = Number(params.hz) > 0 ? Number(params.hz) : assessment?.psycho?.pitchHz;
   const maxVolume = useSettings((s) => s.maxVolume);
   const savePsycho = useClinical((s) => s.savePsycho);
@@ -67,7 +70,7 @@ export default function LoudnessScreen() {
     setListening(true);
     setPresentations((n) => n + 1);
     let handle: Awaited<ReturnType<typeof playToneOnce>> | null = null;
-    try { handle = await playToneOnce(freq, { ms: BURST_MS, levelDb: lv.levelDb, warble: true }); } catch (e) { console.warn(e); }
+    try { handle = await playToneOnce(freq, { ms: BURST_MS, levelDb: lv.levelDb, warble: true, ...(stimEar ? { channel: stimEar } : {}) }); } catch (e) { console.warn(e); }
     const heard = await new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => { responder.current = null; resolve(false); }, BURST_MS + RESPONSE_MS);
       responder.current = (v) => { clearTimeout(timer); responder.current = null; resolve(v); };
@@ -104,7 +107,7 @@ export default function LoudnessScreen() {
     const c = applyLevelCap(lv, maxVolume);
     if (c.capped) setCapped(true);
     setPreviewing(true);
-    try { const h = await playToneOnce(pitchHz, { ms: 1500, levelDb: c.levelDb, warble: true }); await h.finished; } catch (e) { console.warn(e); }
+    try { const h = await playToneOnce(pitchHz, { ms: 1500, levelDb: c.levelDb, warble: true, ...(stimEar ? { channel: stimEar } : {}) }); await h.finished; } catch (e) { console.warn(e); }
     if (my === seq.current) setPreviewing(false);
   };
 

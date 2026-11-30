@@ -26,7 +26,8 @@ export function hearingAsymmetry(a: Assessment): boolean {
     const lt = h.thresholds.find((t) => t.ear === 'left' && t.freq === f);
     const rt = h.thresholds.find((t) => t.ear === 'right' && t.freq === f);
     // Round 3–4 (audiologist): one ear not heard at the ceiling counts with its placeholder level (ceiling + 5).
-    // (the placeholder sits 5 dB above the real ceiling, so the difference is an honest lower bound)
+    // Round 5 (audiologist): one ear not heard at the ceiling while the other responds = screening "refer".
+    if (lt && rt && !!lt.notHeard !== !!rt.notHeard) return 15;
     return lt && rt ? Math.abs(lt.levelDb - rt.levelDb) : 0;
   });
   if (diff.some((d) => d >= 15)) return true;
@@ -52,7 +53,8 @@ export function noiseNotch(a: Assessment): boolean {
   if (!h) return false;
   for (const ear of ['left', 'right'] as const) {
     const get = (f: number) => h.thresholds.find((t) => t.ear === ear && t.freq === f)?.levelDb;
-    const n = Math.max(get(4000) ?? -99, get(6000) ?? -99);
+    // Round 5 (audiologist): Coles-type notch at 3, 4 or 6 kHz (thresholds kept stricter than Coles for an uncalibrated phone).
+    const n = Math.max(get(3000) ?? -99, get(4000) ?? -99, get(6000) ?? -99);
     const a2 = get(2000), a8 = get(8000);
     if (a2 != null && a8 != null && n - a2 >= 20 && n - a8 >= 15) return true;
   }
@@ -137,7 +139,7 @@ export function computeTriage(a: Assessment): TriageResult {
   if ((hl != null && hl > 25) || h?.hearingDifficulty) push('triage.hearingLoss');
   if (h && !a.hearing && !h.priorAudiometry) push('triage.neverTested');
   // Round 4 (ENT): a new hearing drop or fullness in both ears / in the head (bilateral sudden loss, middle-ear fluid).
-  if (!oneSided && quickRecent(a) && (h?.hearingDifficulty || h?.earFullness)) push('triage.recentHearingDrop');
+  if (!oneSided && a.quick && h?.onset === 'lt3m' && daysSinceIso(a.quick.date) <= 90 && (h?.hearingDifficulty || h?.earFullness)) push('triage.recentHearingDrop');
 
   if (!reasons.length) return { tier: 5, triage: 'selfcare', reasons: ['triage.selfcare'] };
   const tier = Math.min(...reasons.map((r) => TIER_OF_REASON[r] ?? 5)) as Tier;

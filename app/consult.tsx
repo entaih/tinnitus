@@ -289,7 +289,7 @@ function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; 
       <DoctorBubble>
         <Text variant="overline" tone="primary">{t('consult.result.cause')}</Text>
         {/* Round 3 (patients): a plain headline; the medical name stays, small, for the doctor visit. */}
-        <Text variant="h3">{t(`consult.lay.${plan.causeId}`)}</Text>
+        <Text variant="h3">{t(plan.layKey)}</Text>
         <Chip small tone={plan.certainty === 'high' ? 'success' : plan.certainty === 'moderate' ? 'info' : 'neutral'} label={t(`consult.result.certainty.${plan.certainty}`)} />
         <Text variant="caption" tone="secondary">{t('consult.result.medicalName', { name: t(`cause.${plan.causeId}.name`) })}</Text>
       </DoctorBubble>

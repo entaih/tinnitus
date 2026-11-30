@@ -170,7 +170,12 @@ export default function MmlScreen() {
             )}
             <Chip small label={stimulusLabel} />
           </Card>
-          <Button title={saved ? t('psy.mml.continueRi') : t('psy.saveContinue')} onPress={() => { save(); router.replace(`/assess/ri${riParams}`); }} />
+          {maskLevel != null ? (
+            <Button title={saved ? t('psy.mml.continueRi') : t('psy.saveContinue')} onPress={() => { save(); router.replace(`/assess/ri${riParams}`); }} />
+          ) : (
+            // Round 5 (audiologist): not maskable → the RI test does not apply (it would loop back here).
+            <Button title={t('psy.mml.doneNoRi')} onPress={() => { save(); router.replace('/(tabs)/assess'); }} />
+          )}
           <Button variant="secondary" title={t('common.save')} disabled={saved} onPress={save} />
           <Button variant="ghost" title={t('psy.repeat')} onPress={restart} />
           <Disclaimer />

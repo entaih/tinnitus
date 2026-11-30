@@ -49,9 +49,9 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading,
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 }}>
           {icon}
-          <Text variant="bodyStrong" style={{ color: isDisabled && variant === 'primary' ? colors.textMuted : fg }}>{title}</Text>
+          <Text variant="bodyStrong" style={{ color: isDisabled && variant === 'primary' ? colors.textMuted : fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text>
         </View>
       )}
     </Pressable>
