@@ -242,14 +242,19 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
   if (hyper) addOns.push('hyper');
   if (somatic) addOns.push('somatic');
   const activeAddOns = addOns.slice(0, addOnBudget);
-  const hyperActive = hyper && activeAddOns.includes('hyper');
+  // Round 6 (audiologist): the graded exposure SOUND always runs for hyperacusis (background, no time cost);
+  // only the hyperacusis modules compete for the add-on budget.
+  const hyperActive = hyper;
+  const hyperModules = hyper && activeAddOns.includes('hyper');
+  void hyperModules;
   const cbtiActive = activeAddOns.includes('cbti');
   const cbtiWeeks = profile.flags?.osaSuspect ? CBTI_WEEKS_OSA : CBTI_WEEKS;
   const notchedExperimental = prefs.soundPreset ? prefs.soundPreset === 'notched' && !!prefs.pitchHz && !hyper : tonal && activeAddOns.length < 2 && !hyper;
   // Round 3 (audiologist): a negative RI does not justify withholding sound (Sendesen 2024) — enrichment stays on.
   const soundEnrichmentOn = !hyperActive;
   void severe;
-  const edu = hyperActive ? ['edu.hyperacusis', ...EDU_DRIP] : EDU_DRIP;
+  const noiseInduced = ph.includes('noiseInduced');
+  const edu = hyperActive ? ['edu.hyperacusis', ...EDU_DRIP] : noiseInduced ? ['edu.hearingProtection', ...EDU_DRIP.filter((x) => x !== 'edu.hearingProtection')] : EDU_DRIP;
 
   const weeks: ProgramWeek[] = [];
   for (let w = 1; w <= totalWeeks; w++) {
@@ -361,7 +366,7 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
         // A positive RI predicts benefit from masking/enrichment, not from notched sound (audiologist, round 1): 120 min only for enrichment.
         const target = prefs.riPositive && !notchedNow ? 120 : 60;
         // Round 3 (audiologist): habituation builds over months — the full daily dose every day of the structured programme.
-        background.push(task(notchedNow ? 'sound.notched' : 'sound.enrichment', { minutes: target }));
+        background.push(task(notchedNow ? 'sound.notched' : 'sound.enrichment', { minutes: notchedNow ? 120 : target }));
       }
       // 7. Sleep sound add-on (the sleep diary is folded into the check-in since sprint 2); then the extras.
       if (cbtiActive && w >= 2) background.unshift(task('sleep.sound'));

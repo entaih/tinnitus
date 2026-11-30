@@ -31,7 +31,9 @@ export default function MmlScreen() {
   const maxVolume = useSettings((s) => s.maxVolume);
   const savePsycho = useClinical((s) => s.savePsycho);
   const assessmentId = useAssessmentId();
-  const capDb = capDbFor(maxVolume);
+  // Round 6 (audiologist): the masking noise never climbs to full volume (−15 dBFS; −30 for sound-sensitive users).
+  const sensitiveMml = !!assessment?.history?.soundSensitivity;
+  const capDb = Math.min(capDbFor(maxVolume), sensitiveMml ? -30 : -15);
   const capped = capDb < 0;
   const masker = maskerSpec(pitchHz);
 

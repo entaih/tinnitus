@@ -11,7 +11,7 @@ import type { Assessment, CaseHistory, Character, Onset, Profile, RedFlags, Side
 import { buildProfile, computeTriage, toHlEstimate } from './engine';
 import { diagnose, type Diagnosis } from './diagnosis';
 import { CAUSES, type CauseId } from './causes';
-import { topReferral } from './journey';
+import { REFERRAL, topReferral } from './journey';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Questions
@@ -23,7 +23,7 @@ export interface ConsultStep { id: ConsultStepId; multi: boolean; options: strin
 
 /** Round 1 (ENT): pulsatile moved here from the sound question (a pulsing roar was answered as "roaring"); self-harm moved to the mood question. */
 /** Round 2 (ENT): ear discharge split into a recent infection and a chronic/foul discharge (different clinician and deadline). */
-export const SAFETY_OPTIONS = ['suddenHL', 'vertigo', 'neuro', 'pulsatile', 'earInfection', 'chronicDischarge', 'trauma'] as const;
+export const SAFETY_OPTIONS = ['earInfection', 'suddenHL', 'vertigo', 'neuro', 'pulsatile', 'chronicDischarge', 'trauma'] as const;
 /** Ear clues (round 1: hearing-aid use, blocked after a cold/flight and autophony replace "tested before" and "stress"). */
 /** Round 3 (ENT): hearing loss asked per side — a worse ear is an asymmetry to work up (ENT + audiology). */
 export const EAR_OPTIONS = ['hearingOneSide', 'hearingBoth', 'hearingAid', 'fullness', 'blockedAfterCold', 'autophony', 'noise'] as const;
@@ -208,6 +208,13 @@ const HEARING_IN_CAUSE: CauseId[] = ['noiseCochlear', 'presbycusis', 'otoscleros
 
 /** Hard-block reasons in force (tier 0–1 reasons and the shared hard-block list). */
 export const hardReasons = (reasons: string[]) => reasons.filter((r) => HARD_BLOCK.includes(r));
+/** Round 6 (ENT): reasons that pause a running programme — hard blocks and 24-hour referrals (self-harm never pauses coping tools). */
+export const pauseReasons = (reasons: string[]) => reasons.filter((r) => r !== 'triage.selfHarm' && (HARD_BLOCK.includes(r) || REFERRAL[r]?.when === 'h24'));
+/** True while a red flag that needs a doctor first is still open (not covered by an "examined" confirmation). */
+export function programPaused(a: Assessment | null | undefined): boolean {
+  if (!a) return false;
+  return pauseReasons(residualReasons(a, computeTriage(a).reasons)).length > 0;
+}
 /** Reasons not covered by the user's "examined" confirmation (all reasons when there is none). */
 export function residualReasons(a: Assessment | null | undefined, reasons: string[]): string[] {
   const seenFor = a?.quick?.clinicianSeenAt ? a.quick.clinicianSeenFor ?? [] : [];
@@ -218,7 +225,7 @@ export function residualReasons(a: Assessment | null | undefined, reasons: strin
 export function clinicianSeenCovers(a: Assessment | null | undefined, reasons: string[]): boolean {
   const seenFor = a?.quick?.clinicianSeenAt ? a.quick.clinicianSeenFor ?? [] : null;
   if (!seenFor || reasons.includes('triage.selfHarm')) return false;
-  const hard = hardReasons(reasons);
+  const hard = pauseReasons(reasons);
   return hard.length > 0 && hard.every((r) => seenFor.includes(r));
 }
 
@@ -296,7 +303,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
   // 6. The brain side: CBT is the treatment with the strongest evidence for the distress tinnitus causes.
   const sev = a.quick?.severity ?? 2;
   items.push({ titleKey: 'consult.rx.cbt.title', bodyKey: sev >= 3 ? 'consult.rx.cbt.bodyStrong' : 'consult.rx.cbt.body', minutes: sev >= 3 ? 15 : 10 });
-  return { dx, profile, causeId, certainty, referral: ref, blocked, seen, sound, items, layKey: causeId === 'central' && newHearingDrop ? 'consult.lay.newHearingDrop' : `consult.lay.${causeId}` };
+  return { dx, profile, causeId, certainty, referral: ref, blocked, seen, sound, items, layKey: a.redFlags?.earInfection ? 'consult.lay.earInfection' : causeId === 'central' && newHearingDrop ? 'consult.lay.newHearingDrop' : `consult.lay.${causeId}` };
 }
 
 /** Programme sound preference derived from the plan (single source of truth for consultation, programme and player). */

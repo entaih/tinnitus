@@ -122,7 +122,7 @@ export function computeTriage(a: Assessment): TriageResult {
   }
   if (unilateral) push('triage.unilateral');
   // Round 2 (ENT): acute infection → GP in 24–48 h; chronic/foul discharge → ENT in 2 weeks; a recent injury → ENT in 24 h.
-  if (rf?.earInfection) push('triage.earInfection');
+  if (rf?.earInfection && (!a.quick || daysSinceIso(a.quick.date) <= 30)) push('triage.earInfection');
   if (rf?.chronicDischarge) push('triage.chronicDischarge');
   if (rf?.otorrhoeaOrPain && !rf.earInfection && !rf.chronicDischarge) push('triage.otorrhoea');
   if (rf?.recentTrauma) push('triage.recentTrauma');

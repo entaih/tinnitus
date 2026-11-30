@@ -5,7 +5,7 @@ import type { Assessment, CaseHistory, DiaryEntry, ExamResult, HearingScreenResu
 import * as prog from '@/clinical/program';
 import type { ProgramPrefs } from '@/clinical/program';
 import { buildProfile, computeTriage } from '@/clinical/engine';
-import { hardReasons } from '@/clinical/consult';
+import { pauseReasons } from '@/clinical/consult';
 import { pruneForStorage } from '@/clinical/retention';
 import type { DxSnapshot } from '@/clinical/diagnosis';
 
@@ -131,7 +131,7 @@ export const useClinical = create<ClinicalState>()(
       }),
       markClinicianSeen: () => set((s) => {
         const m = mergedLatest(s.assessments);
-        const seenFor = m ? hardReasons(computeTriage(m).reasons) : [];
+        const seenFor = m ? pauseReasons(computeTriage(m).reasons) : [];
         const target = [...s.assessments].reverse().find((x) => x.quick);
         if (!target) return {};
         return { assessments: s.assessments.map((a) => (a.id === target.id && a.quick ? { ...a, quick: { ...a.quick, clinicianSeenAt: new Date().toISOString(), clinicianSeenFor: seenFor } } : a)) };

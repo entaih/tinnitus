@@ -5,8 +5,9 @@ import { ArrowRight, Check, ChevronDown, ChevronUp, SkipForward } from 'lucide-r
 import { Banner, Button, Card, Screen, Text, useCitation } from '@/components';
 import { BackgroundSoundRow, primaryBackground, SessionComplete, activeMinutes, activeTasks, backgroundTasks, coreTask, isBackground, isMaintenance, maintenanceWeek, openTask, planForToday, returnEventsFor, taskIcon, taskMeta, taskTitle, weekActiveDays, weeklyGoalOf } from '@/components/home';
 import { useTheme } from '@/theme';
+import { programPaused } from '@/clinical/consult';
 import { useT } from '@/i18n';
-import { useClinical } from '@/store/clinical';
+import { useClinical, mergedLatest } from '@/store/clinical';
 import { useGrowth } from '@/store/growth';
 import { dayCompletion, programPosition, taskKey, tasksForDay } from '@/clinical/program';
 import { bumpReentryNudge } from '@/notifications';
@@ -86,6 +87,15 @@ export default function SessionScreen() {
     wasAllDone.current = allDone;
   }, [allDone, dayIndex, once]);
 
+  // Round 6 (ENT): no session while a red flag that needs a doctor first is open.
+  if (program && programPaused(mergedLatest(useClinical.getState().assessments))) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: t('session.title') }} />
+        <Banner tone="danger" title={t('home.blockedHero')} primary={{ title: t('consult.home.row'), onPress: () => router.replace('/consult?report=1') }} />
+      </Screen>
+    );
+  }
   if (!program || !pos || !plan) {
     return (
       <Screen>

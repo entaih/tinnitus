@@ -29,7 +29,7 @@ export type Certainty = 'high' | 'moderate' | 'low';
 export const ICD10: Record<CauseId, string> = {
   noiseCochlear: 'H83.3 + H90.3', presbycusis: 'H91.1', ssnhl: 'H91.2', meniere: 'H81.0', conductive: 'H61.2 / H65 / H69.8',
   otosclerosis: 'H80', ototoxic: 'H91.0', somaticCervical: 'M53.0 / M54.2', somaticTmd: 'M26.6', vascular: 'H93.1 (pulsatil)',
-  systemic: 'D64.9 / E05 / I10', retrocochlear: 'MR ile dışlanmalı', myoclonus: 'G25.3', sscd: 'H83.8', traumaFistula: 'H83.1', central: 'H93.1',
+  systemic: 'D64.9 / E05 / I10', retrocochlear: '—', myoclonus: 'G25.3', sscd: 'H83.8', traumaFistula: 'H83.1', central: 'H93.1',
 };
 
 export type FeatureKey =

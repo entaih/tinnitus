@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, emergencyAnswer, programSoundOf, soundRx, type ConsultAnswers } from '../src/clinical/consult.ts';
+import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, emergencyAnswer, programPaused, programSoundOf, soundRx, type ConsultAnswers } from '../src/clinical/consult.ts';
 import { buildProfile, computeTriage } from '../src/clinical/engine.ts';
 import { diagnose } from '../src/clinical/diagnosis.ts';
 import { generateProgram } from '../src/clinical/program.ts';
@@ -158,4 +158,16 @@ test('C13 ENT r4: a discharging ear gets speaker sound only (no pitch test, no h
   assert.equal(ear.causeId, 'conductive');
   const drop = asAssessment({ ...base, onset: ['lt1m'], ear: ['hearingBoth'] });
   assert.ok(computeTriage(drop).reasons.includes('triage.recentHearingDrop'));
+});
+
+test('C14 ENT r6: an ear infection pauses the programme until "examined" or 30 days; self-harm never pauses coping tools', () => {
+  const now = new Date().toISOString();
+  const inf = asAssessment({ ...base, safety: ['earInfection'] }, {});
+  const fresh = { ...inf, quick: { ...inf.quick!, date: now } };
+  assert.ok(programPaused(fresh));
+  assert.ok(!programPaused({ ...fresh, quick: { ...fresh.quick!, clinicianSeenAt: now, clinicianSeenFor: ['triage.earInfection'] } }));
+  const old = { ...inf, quick: { ...inf.quick!, date: new Date(Date.now() - 40 * 86_400_000).toISOString() } };
+  assert.ok(!programPaused(old), 'the infection flag expires after 30 days');
+  const harm = asAssessment({ ...base, mood: ['selfHarm'] });
+  assert.ok(!programPaused({ ...harm, quick: { ...harm.quick!, date: now } }));
 });

@@ -12,7 +12,7 @@ export const notifyStrings = {
     'notif.day.1.body': 'Haftanızı tek bakışta görün ve gelecek haftanın temasını öğrenin.',
     'notif.day.2.title': 'Haftanın becerisi hazır (8 dk)',
     'notif.day.2.body': 'Yeni haftanın becerisi sizi bekliyor. Kısa bir uygulama ile başlayın.',
-    'notif.day.3.title': 'Doktorunuzdan: bugünkü adım hazır',
+    'notif.day.3.title': 'Bugünkü adımınız hazır',
     'notif.day.3.body': 'Tek dokunuşla başlayın; birkaç dakika yeter. Sesinizi açmayı da unutmayın.',
     'notif.day.4.title': 'Bugün: kaslarınızı gevşetme zamanı',
     'notif.day.4.body': 'Haftanın ortası. Kısa bir gevşeme ve arka plan sesi çınlamayı geri plana iter.',

@@ -10,7 +10,7 @@ import { useTheme } from '@/theme';
 import { useT, type TFn } from '@/i18n';
 import { mergedLatest, useClinical } from '@/store/clinical';
 import { buildProfile } from '@/clinical/engine';
-import { assessmentPrefs, generateProgram, programPosition, taskKey, tasksForDay, type ProgramPrefs } from '@/clinical/program';
+import { assessmentPrefs, generateProgram, regenerateProgram, programPosition, taskKey, tasksForDay, type ProgramPrefs } from '@/clinical/program';
 import { openTask } from '@/components/home/openTask';
 import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, programSoundOf, type ConsultAnswers, type ConsultPlan, type ConsultStep, type RxItem } from '@/clinical/consult';
 
@@ -86,7 +86,7 @@ export default function ConsultScreen() {
     const a = mergedLatest(st.assessments);
     if (!a || !plan) return;
     const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true, soundPreset: programSoundOf(plan) };
-    const p = generateProgram(buildProfile(a), prefs);
+    const p = st.program ? regenerateProgram(st.program, buildProfile(a), prefs, { dose: st.program.dose ?? 'full' }) : generateProgram(buildProfile(a), prefs);
     st.setProgramPrefs(prefs);
     st.setProgram(p);
     router.replace('/(tabs)');
@@ -120,6 +120,7 @@ export default function ConsultScreen() {
     <View style={{ gap: space[2] }}>
       {current.multi ? <Text variant="bodySmall" tone="secondary" center>{t('consult.multiHint')}</Text> : null}
       <ScrollView style={{ maxHeight: Math.round(winHeight * 0.55) }} contentContainerStyle={{ gap: space[2] }} keyboardShouldPersistTaps="handled">
+        {current.options.filter((v) => current.id !== 'safety' || v !== current.none).map((v) => optionButton(t(`consult.${current.id}.${v}`), pending.includes(v), () => (current.multi ? toggle(current, v) : answer(current, [v])), v))}
         {current.none && current.id === 'safety' && !pending.length ? (
           <Pressable key="none" accessibilityRole="button" accessibilityLabel={t(`consult.${current.id}.none`)} onPress={() => answer(current, [current.none!])}
             style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderRadius: radius.md, backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 })}>
@@ -127,7 +128,6 @@ export default function ConsultScreen() {
             <ArrowRight size={18} color={colors.onPrimary} />
           </Pressable>
         ) : null}
-        {current.options.filter((v) => current.id !== 'safety' || v !== current.none).map((v) => optionButton(t(`consult.${current.id}.${v}`), pending.includes(v), () => (current.multi ? toggle(current, v) : answer(current, [v])), v))}
       </ScrollView>
       {current.multi && pending.length ? <Button title={t('consult.continue')} disabled={!pending.length} icon={<ArrowRight size={18} color={pending.length ? colors.onPrimary : colors.textMuted} />} onPress={() => answer(current, pending)} /> : null}
       {answered.length ? (
@@ -139,7 +139,8 @@ export default function ConsultScreen() {
   ) : null;
 
   const reportFooter = plan && !typing ? (() => {
-    const programCurrent = !!program && !!merged?.quick && program.createdAt >= merged.quick.date;
+    // Round 6 (audiologist): the programme is current only if it also plays the sound the report now prescribes.
+    const programCurrent = !!program && !!merged?.quick && program.createdAt >= merged.quick.date && programSoundOf(plan) === (program.notchHz ? 'notched' : 'enrichment');
     if (plan.blocked) {
       const selfHarm = plan.profile.triageReasons.includes('triage.selfHarm');
       return (

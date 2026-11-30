@@ -72,7 +72,7 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
   const trial = params.trial === '1';
   const namedParam = (NAMED as string[]).includes(params.preset ?? '') ? (params.preset as NamedPreset) : null;
   const presetName: NamedPreset | null = trial ? namedParam ?? 'enrichment' : namedParam;
-  const taskKey = !trial && typeof params.taskKey === 'string' && params.taskKey ? params.taskKey : undefined;
+  const taskKey = !trial && typeof params.taskKey === 'string' && params.taskKey ? params.taskKey : !trial && !params.preset ? mixer.task() ?? undefined : undefined;
   const phase: 'active' | 'maintenance' = program?.phase === 'maintenance' ? 'maintenance' : 'active';
   const nightNow = isQuietHour(new Date().getHours(), nightStart, nightEnd);
   const customSpec = useMemo<SoundSpec | undefined>(() => {
@@ -203,7 +203,9 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
 
   // Sprint 3 C1 — headphone check once before the first real sound (`settings.headphoneCheckedAt`); never for the trial.
   // Coming back from /assess/headphone-check (`hp`/`ok` params present) counts as checked, passed or skipped.
-  const [hpGate, setHpGate] = useState(() => !trial && needsHeadphoneCheck());
+  // Round 6: no headphone prompt for an infected or discharging ear (speaker only).
+  const earDisease = !!assessment?.redFlags?.earInfection || !!assessment?.redFlags?.chronicDischarge;
+  const [hpGate, setHpGate] = useState(() => !trial && needsHeadphoneCheck() && !earDisease);
   useEffect(() => {
     if (params.hp != null || params.ok != null) { markHeadphoneChecked(); setHpGate(false); }
   }, [params.hp, params.ok]);

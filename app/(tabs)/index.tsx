@@ -13,7 +13,7 @@ import { today, useClinical } from '@/store/clinical';
 import { useProfile } from '@/hooks/useProfile';
 import { programPosition, taskKey } from '@/clinical/program';
 import { topReferral } from '@/clinical/journey';
-import { residualReasons } from '@/clinical/consult';
+import { programPaused, residualReasons } from '@/clinical/consult';
 
 function greetingKey(h: number) {
   if (h < 6) return 'home.greeting.night';
@@ -52,6 +52,7 @@ export default function HomeScreen() {
   const showUrgent = !!profile && !!openRef && ['now', 'h24', 'w2'].includes(openRef.when) && !(redFlagAcknowledgedAt && openRef.when === 'w2');
   const selfHarm = !!profile?.triageReasons.includes('triage.selfHarm');
   const urgentRef = openRef;
+  const paused = programPaused(merged);
 
   // Today's plan: budgeted, at most 3 numbered steps (or the short split after missed days). Background sound is a
   // separate row, never the "next" step, and does not count as active minutes. Memoised on the programme and the day.
@@ -172,12 +173,18 @@ export default function HomeScreen() {
                 ) : null}
                 {/* Patient round 2: one tap from Home into the step itself (the session list stays behind "Programı gör"). */}
                 {/* Round 5 (ENT): a new urgent red flag pauses the programme until a doctor has seen the user. */}
-                {openRef && (openRef.when === 'now' || openRef.when === 'h24') ? (
-                  <Text variant="bodyStrong" style={{ color: '#FFFFFF' }}>{t('home.blockedHero')}</Text>
+                {paused ? (
+                  <>
+                    <Text variant="bodyStrong" style={{ color: '#FFFFFF' }}>{t('home.blockedHero')}</Text>
+                    <Button title={t('consult.home.row')} variant="inverse" onPress={() => router.push('/consult?report=1')} />
+                    <Pressable accessibilityRole="button" onPress={() => useClinical.getState().markClinicianSeen()} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text variant="bodySmall" style={{ color: '#FFFFFF', textDecorationLine: 'underline' }}>{t('consult.cta.clinicianSeen')}</Text>
+                    </Pressable>
+                  </>
                 ) : (
                   <Button title={t('home.startStep', { min: nextTask.minutes })} icon={<ArrowRight size={18} color={colors.primary} />} variant="inverse" onPress={() => openTask(nextTask, taskKey(pos.week, pos.day, nextTask.id))} />
                 )}
-                {!reentry ? (
+                {!reentry && !paused ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('home.short')} accessibilityHint={t('session.short.hint')} onPress={() => router.push('/session?short=1')} style={({ pressed }) => ({ minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: space[3], opacity: pressed ? 0.7 : 1 })}>
                     <Text variant="bodySmall" style={{ color: '#FFFFFF', textDecorationLine: 'underline' }}>{t('home.short')}</Text>
                   </Pressable>

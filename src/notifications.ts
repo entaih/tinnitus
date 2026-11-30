@@ -5,7 +5,8 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { useSettings } from '@/store/settings';
-import { useClinical } from '@/store/clinical';
+import { programPaused } from '@/clinical/consult';
+import { useClinical , mergedLatest } from '@/store/clinical';
 import { translate } from '@/i18n';
 import { MEASUREMENT_HOUR, dailyReminderKeys, isQuietHour, measurementReminderHour, nextMeasurementDate, programDoneDate, programDoneHour, reminderWeekdays, type ProgramPhase } from '@/notificationRules';
 
@@ -134,6 +135,8 @@ export function currentReminderWeekdays(): number[] {
  */
 export async function scheduleWeekdayReminders(hour: number, minute = 0): Promise<string[]> {
   if (reminderHourBlocked(hour)) return [];
+  // Round 6 (ENT): no "today's step" reminders while the programme is paused for a doctor visit.
+  if (programPaused(mergedLatest(useClinical.getState().assessments))) { await cancelReminders(); return []; }
   installNotificationHandler();
   const ok = await requestReminderPermission();
   if (!ok) return [];
@@ -195,6 +198,7 @@ export function nextReentryNudgeDate(now: Date = new Date()): Date {
  */
 export async function scheduleReentryNudge(previousId: string | null): Promise<string | null> {
   await cancelScheduled(previousId);
+  if (programPaused(mergedLatest(useClinical.getState().assessments))) return null;
   installNotificationHandler();
   if (!(await hasReminderPermission())) return null;
   const locale = currentLocale();

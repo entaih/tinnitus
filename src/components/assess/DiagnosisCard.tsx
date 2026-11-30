@@ -42,7 +42,7 @@ function DxRow({ e, kind }: { e: DxEntry; kind: 'primary' | 'secondary' | 'diffe
     <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: kind === 'primary' ? colors.primary : kind === 'differential' ? colors.warning : colors.border, backgroundColor: colors.card, overflow: 'hidden' }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ padding: space[3], gap: space[1] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          {kind === 'differential' ? <ShieldAlert size={18} color={colors.warning} /> : <Stethoscope size={18} color={colors.primary} />}
+          {kind === 'differential' ? <Compass size={18} color={colors.textSecondary} /> : <Stethoscope size={18} color={colors.primary} />}
           <Text variant="bodyStrong" style={{ flex: 1 }}>{t(`cause.${e.id}.name`)}</Text>
           {open ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
         </View>
