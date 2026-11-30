@@ -356,7 +356,9 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
 
         {/* Volume */}
         <Card>
-          <VolumeSlider label={t('player.volume')} value={eng.master} onChange={(v) => mixer.setMaster(v)} cap={maxVolume} />
+          {/* Round 7 (audiologist): hyperacusis never above its comfort/LDL ceiling; the all-night sleep sound stays low. */}
+          <VolumeSlider label={t('player.volume')} value={eng.master} onChange={(v) => mixer.setMaster(v)} cap={presetName === 'hyperacusis' ? Math.min(maxVolume, ldlCeiling) : params.timer === 'none' ? Math.min(maxVolume, 0.3) : maxVolume} />
+          {params.timer === 'none' ? <Text variant="caption" tone="secondary">{t('player.allNightNote')}</Text> : null}
           {presetName === 'enrichment' || presetName === 'notched' ? (
             mp.value != null ? <Text variant="bodySmall" tone="secondary">{t('player.mixingHint', { pct: Math.round(mp.value * 100) })}</Text> : null
           ) : null}

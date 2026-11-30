@@ -92,7 +92,7 @@ export default function SessionScreen() {
     return (
       <Screen>
         <Stack.Screen options={{ title: t('session.title') }} />
-        <Banner tone="danger" title={t('home.blockedHero')} primary={{ title: t('consult.home.row'), onPress: () => router.replace('/consult?report=1') }} />
+        <Banner tone="danger" title={t('home.paused.title')} body={t('home.blockedHero')} primary={{ title: t('consult.home.row'), onPress: () => router.replace('/consult?report=1') }} secondary={{ title: t('consult.cta.clinicianSeen'), onPress: () => { useClinical.getState().markClinicianSeen(); router.replace('/(tabs)'); } }} />
       </Screen>
     );
   }

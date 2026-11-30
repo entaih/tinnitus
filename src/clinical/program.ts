@@ -37,17 +37,20 @@ export interface ProgramPrefs {
    * 'notched' only for a tonal, high-confidence pitch without hearing loss; otherwise enrichment (tuned in the player).
    */
   soundPreset?: 'notched' | 'enrichment';
+  /** Round 7: the tinnitus was not maskable (MML) — the residual-inhibition test does not apply. */
+  riNotApplicable?: boolean;
 }
 
 export type Dose = 'full' | 'light';
 
 /** Preference fields that only depend on what the merged assessment already contains (shared by results, setup and dose changes). */
-export function assessmentPrefs(a: Assessment | null | undefined): Pick<ProgramPrefs, 'pitchHz' | 'riPositive' | 'hearingDone' | 'causesDone' | 'examDone' | 'sciDone' | 'hqDone'> {
+export function assessmentPrefs(a: Assessment | null | undefined): Pick<ProgramPrefs, 'pitchHz' | 'riPositive' | 'riNotApplicable' | 'hearingDone' | 'causesDone' | 'examDone' | 'sciDone' | 'hqDone'> {
   const ps = a?.psycho;
   const has = (id: string) => !!a?.questionnaires.some((q) => q.id === id);
   return {
     pitchHz: ps?.pitchHz,
     riPositive: ps ? (ps.riPositive ?? (ps.riCategory ? ps.riCategory === 'complete' : undefined)) : undefined,
+    riNotApplicable: !!ps?.mmlNotMaskable,
     hearingDone: !!a?.hearing, causesDone: !!a?.causeAnswers, examDone: !!a?.exam, sciDone: has('SCI'), hqDone: has('HQ'),
   };
 }
@@ -246,7 +249,6 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
   // only the hyperacusis modules compete for the add-on budget.
   const hyperActive = hyper;
   const hyperModules = hyper && activeAddOns.includes('hyper');
-  void hyperModules;
   const cbtiActive = activeAddOns.includes('cbti');
   const cbtiWeeks = profile.flags?.osaSuspect ? CBTI_WEEKS_OSA : CBTI_WEEKS;
   const notchedExperimental = prefs.soundPreset ? prefs.soundPreset === 'notched' && !!prefs.pitchHz && !hyper : tonal && activeAddOns.length < 2 && !hyper;
@@ -293,7 +295,7 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
       if (day === 3 && !prefs.causesDone) list.push('assess.causes');
       if (day === 4 && !prefs.hearingDone && (hearing || ph.includes('noiseInduced'))) list.push('assess.hearing');
       // RI test on day 4 (sprint 3 E7): it is the core of its day (no practice), so it is never pushed behind "Daha fazla".
-      if (day === 4 && prefs.riPositive === undefined) list.push('sound.ri');
+      if (day === 4 && prefs.riPositive === undefined && !prefs.riNotApplicable) list.push('sound.ri');
       if (day === 5 && !prefs.examDone) list.push('assess.exam');
       return list;
     };
@@ -333,7 +335,7 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
       // 4b. Add-on modules of the day come before the daily practice so the 3-step cap never hides them. Light dose: one
       //     add-on module per even week (A3c), as a summary.
       if (cbtiActive && day === 2) (light ? lightAddOnModule(cbtiWeeks, w) : cbtiWeeks[w] ?? []).forEach((id) => tasks.push(moduleTask(id)));
-      if (hyperActive && day === 4) (light ? lightAddOnModule(HYPER_WEEKS, w) : HYPER_WEEKS[w] ?? []).forEach((id) => tasks.push(moduleTask(id)));
+      if (hyperModules && day === 4) (light ? lightAddOnModule(HYPER_WEEKS, w) : HYPER_WEEKS[w] ?? []).forEach((id) => tasks.push(moduleTask(id)));
       // Late extras (somatic exercises, hearing pathway, Saturday reading) are collected first so the light-dose
       // practice rule can see them; they are appended after the practice to keep the display order.
       const extras: ProgramTask[] = [];
@@ -410,11 +412,24 @@ export function generateProgram(profile: Profile, prefs: ProgramPrefs, startDate
  * id, start date, completed map and the weeks already behind the user. `light` = 15 min, one module a week, practices of
  * ≤ 5 min on otherwise empty days, add-ons kept; `full` restores the regular plan.
  */
-export function regenerateProgram(prev: Program, profile: Profile, prefs: ProgramPrefs, opts: { dose: Dose; now?: Date }): Program {
+export function regenerateProgram(prev: Program, profile: Profile, prefs: ProgramPrefs, opts: { dose: Dose; now?: Date; /** re-plan from a consultation: keep this week's days up to today */ keepToday?: boolean }): Program {
   const { weeks, arm, notchHz } = buildWeeks(profile, prefs, opts.dose);
   const pos = programPosition(prev, opts.now ?? new Date());
-  const merged = weeks.map((w, i) => (i < pos.week - 1 && prev.weeks[i] ? prev.weeks[i] : w));
-  return { ...prev, weeks: merged, arm, notchHz, dose: opts.dose, doseChangedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  // Round 7 (audiologist): in maintenance only the sound task is swapped inside the existing blocks (structure kept).
+  if (opts.keepToday && prev.phase === 'maintenance') {
+    const to = notchHz ? 'sound.notched' : 'sound.enrichment';
+    const swapped = prev.weeks.map((w, i) => (i < pos.week ? w : { ...w, days: w.days.map((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === 'sound.notched' || x.id === 'sound.enrichment' ? { ...x, id: to, titleKey: `unit.${to}`, route: to === 'sound.notched' ? '/sound/player?preset=notched' : '/sound/player?preset=enrichment' } : x)) })) }));
+    return { ...prev, weeks: swapped, notchHz, prescribedAt: now };
+  }
+  // Round 7 (audiologist): past weeks AND the days of this week up to today stay as they were (their keys and progress);
+  // the new plan starts tomorrow.
+  const merged = weeks.map((w, i) => {
+    if (i < pos.week - 1 && prev.weeks[i]) return prev.weeks[i];
+    if (opts.keepToday && i === pos.week - 1 && prev.weeks[i]) return { ...w, days: w.days.map((d) => (d.day <= pos.day ? prev.weeks[i].days.find((x) => x.day === d.day) ?? d : d)) };
+    return w;
+  });
+  return { ...prev, weeks: merged, arm, notchHz, dose: opts.dose, doseChangedAt: now, prescribedAt: now };
 }
 
 export const taskKey = (week: number, day: number, taskId: string) => `${week}-${day}-${taskId}`;

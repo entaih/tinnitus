@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -12,7 +12,7 @@ import { mergedLatest, useClinical } from '@/store/clinical';
 import { buildProfile } from '@/clinical/engine';
 import { assessmentPrefs, generateProgram, regenerateProgram, programPosition, taskKey, tasksForDay, type ProgramPrefs } from '@/clinical/program';
 import { openTask } from '@/components/home/openTask';
-import { CONSULT_STEPS, consultPlan, consultSteps, consultToRecord, programSoundOf, type ConsultAnswers, type ConsultPlan, type ConsultStep, type RxItem } from '@/clinical/consult';
+import { CONSULT_STEPS, programPaused, consultPlan, consultSteps, consultToRecord, programSoundOf, type ConsultAnswers, type ConsultPlan, type ConsultStep, type RxItem } from '@/clinical/consult';
 
 const TYPING_MS = 350;
 const PITCH_ROUTE = '/assess/pitch?from=consult';
@@ -58,6 +58,7 @@ export default function ConsultScreen() {
     return () => clearTimeout(id);
   }, [typing, answered.length, mode]);
 
+  const paused = programPaused(merged);
   const plan = useMemo<ConsultPlan | null>(() => (mode === 'report' && merged?.quick ? consultPlan(merged) : null), [mode, merged]);
 
   const answer = (step: ConsultStep, values: string[]) => {
@@ -79,21 +80,24 @@ export default function ConsultScreen() {
     setAnswers((a) => { const n = { ...a }; delete n[last.id]; return n; });
     setPending(answers[last.id] ?? []);
   };
-  const restart = () => { setAnswers({}); setPending([]); setAck(false); setTyping(true); setMode('interview'); };
+  const doRestart = () => { setAnswers({}); setPending([]); setAck(false); setTyping(true); setMode('interview'); };
+  // Round 7 (patients): one tap no longer wipes the report.
+  const restart = () => Alert.alert(t('consult.restart.title'), t('consult.restart.body'), [{ text: t('common.cancel'), style: 'cancel' }, { text: t('common.yes'), onPress: doRestart }]);
 
   const startTreatment = () => {
     const st = useClinical.getState();
     const a = mergedLatest(st.assessments);
     if (!a || !plan) return;
     const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true, soundPreset: programSoundOf(plan) };
-    const p = st.program ? regenerateProgram(st.program, buildProfile(a), prefs, { dose: st.program.dose ?? 'full' }) : generateProgram(buildProfile(a), prefs);
+    const hadProgram = !!st.program;
+    const p = st.program ? regenerateProgram(st.program, buildProfile(a), prefs, { dose: st.program.dose ?? 'full', keepToday: true }) : generateProgram(buildProfile(a), prefs);
     st.setProgramPrefs(prefs);
     st.setProgram(p);
     router.replace('/(tabs)');
     // Patient round 1: the first sound opens straight away AS today's programme task, so its minutes count on Home.
     const pos = programPosition(p);
     const snd = tasksForDay(p, pos.week, pos.day).find((x) => x.type === 'sound');
-    if (snd) openTask(snd, taskKey(pos.week, pos.day, snd.id));
+    if (snd && !hadProgram) openTask(snd, taskKey(pos.week, pos.day, snd.id));
   };
   const runAction = (item: RxItem) => {
     if (!plan) return;
@@ -118,17 +122,17 @@ export default function ConsultScreen() {
 
   const interviewFooter = current && !typing ? (
     <View style={{ gap: space[2] }}>
-      {current.multi ? <Text variant="bodySmall" tone="secondary" center>{t('consult.multiHint')}</Text> : null}
-      <ScrollView style={{ maxHeight: Math.round(winHeight * 0.55) }} contentContainerStyle={{ gap: space[2] }} keyboardShouldPersistTaps="handled">
+      {current.multi ? <Text variant="bodySmall" tone="secondary" center>{t(current.id === 'safety' ? 'consult.safetyHint' : 'consult.multiHint')}</Text> : null}
+      <ScrollView style={{ maxHeight: Math.round(winHeight * (current.id === 'safety' ? 0.38 : 0.55)) }} contentContainerStyle={{ gap: space[2] }} keyboardShouldPersistTaps="handled">
         {current.options.filter((v) => current.id !== 'safety' || v !== current.none).map((v) => optionButton(t(`consult.${current.id}.${v}`), pending.includes(v), () => (current.multi ? toggle(current, v) : answer(current, [v])), v))}
-        {current.none && current.id === 'safety' && !pending.length ? (
+      </ScrollView>
+      {current.none && current.id === 'safety' && !pending.length ? (
           <Pressable key="none" accessibilityRole="button" accessibilityLabel={t(`consult.${current.id}.none`)} onPress={() => answer(current, [current.none!])}
             style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderRadius: radius.md, backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 })}>
             <Text variant="bodyStrong" style={{ color: colors.onPrimary }}>{t(`consult.${current.id}.none`)}</Text>
             <ArrowRight size={18} color={colors.onPrimary} />
           </Pressable>
         ) : null}
-      </ScrollView>
       {current.multi && pending.length ? <Button title={t('consult.continue')} disabled={!pending.length} icon={<ArrowRight size={18} color={pending.length ? colors.onPrimary : colors.textMuted} />} onPress={() => answer(current, pending)} /> : null}
       {answered.length ? (
         <Pressable accessibilityRole="button" onPress={undo} style={{ minHeight: 48, flexDirection: 'row', gap: space[1], alignItems: 'center', justifyContent: 'center' }}>
@@ -140,8 +144,8 @@ export default function ConsultScreen() {
 
   const reportFooter = plan && !typing ? (() => {
     // Round 6 (audiologist): the programme is current only if it also plays the sound the report now prescribes.
-    const programCurrent = !!program && !!merged?.quick && program.createdAt >= merged.quick.date && programSoundOf(plan) === (program.notchHz ? 'notched' : 'enrichment');
-    if (plan.blocked) {
+    const programCurrent = !!program && !!merged?.quick && (program.prescribedAt ?? program.createdAt) >= merged.quick.date && programSoundOf(plan) === (program.notchHz ? 'notched' : 'enrichment');
+    if (plan.blocked || paused) {
       const selfHarm = plan.profile.triageReasons.includes('triage.selfHarm');
       return (
         <View style={{ gap: space[2] }}>

@@ -47,7 +47,9 @@ export default function ResidualInhibitionScreen() {
   // fallback; a not-maskable tinnitus has no RI.
   const savedMask = psycho?.mmlNotMaskable ? undefined : psycho?.mmlMaskingLevelDb;
   const hasMml = params.mask != null || savedMask != null;
-  const capDb = capDbFor(maxVolume);
+  // Round 7 (audiologist): same ceiling as the MML (−15 dBFS; −30 for sound-sensitive users).
+  const sensitiveRi = !!assessment?.history?.soundSensitivity;
+  const capDb = Math.min(capDbFor(maxVolume), sensitiveRi ? -30 : -15);
   const maskDb = Number.isFinite(Number(params.mask)) && params.mask != null ? Number(params.mask) : savedMask ?? FALLBACK_MASK_DB;
 
   // Stimulus: the one the MML was taken with (route param → saved record → pitch fallback).
@@ -59,7 +61,7 @@ export default function ResidualInhibitionScreen() {
 
   // Hyperacusis gate: HQ ≥ 28 or early-discomfort LDL record → MML + 5 dB and one trial only.
   const hqTotal = assessment?.questionnaires.find((q) => q.id === 'HQ')?.total ?? null;
-  const hyperacusis = riHyperacusisGate(hqTotal, assessment?.exam?.ldlLow);
+  const hyperacusis = riHyperacusisGate(hqTotal, assessment?.exam?.ldlLow) || sensitiveRi;
   const level = riMaskerLevel(maskDb, capDb, { hyperacusis });
   const maxTrials = riMaxTrials(hyperacusis);
 

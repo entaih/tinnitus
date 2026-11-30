@@ -216,6 +216,8 @@ export interface Program {
   /** 'light' after a dose reduction (15 min, one module a week); undefined/'full' otherwise. */
   dose?: 'full' | 'light';
   doseChangedAt?: string;
+  /** Round 7: when the programme was last re-planned from a consultation/measurement (compared with the consultation date). */
+  prescribedAt?: string;
   /** 'active' during the structured weeks; 'maintenance' after the programme end (weeks appended by enterMaintenance). */
   phase?: 'active' | 'maintenance';
   maintenanceStartDate?: string;   // YYYY-MM-DD

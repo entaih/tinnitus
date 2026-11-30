@@ -283,7 +283,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
     items.push({ titleKey: 'consult.rx.pitch.title', bodyKey: 'consult.rx.pitch.body', action: 'pitch', minutes: 3 });
     items.push({ titleKey: sound.preset === 'notched' ? 'consult.rx.notched.title' : 'consult.rx.enrichment.title', bodyKey: 'consult.rx.notched.pending', minutes: 60 });
   } else if (sound.preset === 'notched') {
-    items.push({ titleKey: 'consult.rx.notched.title', bodyKey: 'consult.rx.notched.body', params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 60 });
+    items.push({ titleKey: 'consult.rx.notched.title', bodyKey: 'consult.rx.notched.body', params: { hz: sound.pitchHz ?? 0 }, action: 'sound', minutes: 120 });
   } else if (sound.preset === 'hyperacusis') {
     items.push({ titleKey: 'consult.rx.hyper.title', bodyKey: 'consult.rx.hyper.body', action: 'sound', minutes: 60 });
   } else if (sound.preset === 'enrichment') {

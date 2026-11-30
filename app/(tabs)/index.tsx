@@ -158,10 +158,10 @@ export default function HomeScreen() {
             <Text variant="overline" style={{ color: 'rgba(255,255,255,0.85)' }}>{heroOverline}</Text>
             {nextTask ? (
               <>
-                <Text variant="h1" style={{ color: '#FFFFFF' }}>{reentry ? t('home.reentry.title') : maintenance ? t('home.maintenance.title') : t('session.hero.title')}</Text>
-                <Text variant="body" style={{ color: 'rgba(255,255,255,0.9)' }}>{heroBody}</Text>
+                <Text variant="h1" style={{ color: '#FFFFFF' }}>{paused ? t('home.paused.title') : reentry ? t('home.reentry.title') : maintenance ? t('home.maintenance.title') : t('session.hero.title')}</Text>
+                {paused ? null : <Text variant="body" style={{ color: 'rgba(255,255,255,0.9)' }}>{heroBody}</Text>}
                 {/* The "Sıradaki" box only when it adds something: the hero line already names the core step. */}
-                {!core || coreDone || nextTask.id !== core.id ? (
+                {!paused && (!core || coreDone || nextTask.id !== core.id) ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.md, padding: space[3] }}>
                   <View style={{ width: 36, height: 36, borderRadius: radius.sm, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>{taskIcon(nextTask.type, '#FFFFFF')}</View>
                   <View style={{ flex: 1 }}>
@@ -202,7 +202,7 @@ export default function HomeScreen() {
             )}
           </LinearGradient>
           <View style={{ backgroundColor: colors.card, paddingHorizontal: space[4], paddingVertical: space[2] }}>
-            {background.map((task) => (
+            {paused ? null : background.map((task) => (
               <BackgroundSoundRow key={task.id} task={task} state={plan?.isDone(task) ? 'done' : 'idle'} onOpen={() => openTask(task, taskKey(pos.week, pos.day, task.id))} />
             ))}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -218,7 +218,7 @@ export default function HomeScreen() {
       )}
 
       {/* Patient round 2: the 10-second daily check-in is what shows on day 7 whether it helps. */}
-      {program && pos && !finished ? <QuickCheckIn /> : null}
+      {program && pos && !finished && !paused ? <QuickCheckIn /> : null}
 
       {refresher && program?.refresherUntil ? (
         <Banner tone="info" title={t('home.refresher.title')} body={t('home.refresher.body', { date: formatDate(`${program.refresherUntil}T12:00:00`, locale) })} />
