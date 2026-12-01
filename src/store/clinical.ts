@@ -164,7 +164,9 @@ export const useClinical = create<ClinicalState>()(
       restartProgram: () => set((s) => {
         const ctx = programContext(s);
         if (!ctx) return {};
-        return { program: prog.generateProgram(ctx.profile, ctx.prefs), programPrefs: ctx.prefs };
+        // Round 10 (audiologist): a fresh programme starts graded exposure from week 1.
+        const prefs = { ...ctx.prefs, hyperStartWeek: undefined };
+        return { program: prog.generateProgram(ctx.profile, prefs), programPrefs: prefs };
       }),
       markRead: (slug) => set((s) => ({ readArticles: s.readArticles.includes(slug) ? s.readArticles : [...s.readArticles, slug] })),
       acknowledgeRedFlag: () => set({ redFlagAcknowledgedAt: new Date().toISOString() }),

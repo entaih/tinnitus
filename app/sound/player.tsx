@@ -22,6 +22,7 @@ import { useMixingPoint, useOnceFlag } from '@/audio/mixingPoint';
 import { hyperacusisCeilingDb } from '@/audio/examTests';
 import { notchedPresetEligible } from '@/audio/psychoacoustics';
 import { earInfectionActive } from '@/clinical/engine';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { completeSoundTaskIfReached, loggedMinutesToday } from '@/components/sound/soundTask';
 import { dbToGain } from '@/audio/dsp';
 import { HYPER_COMFORT_START_DB, NIGHT_SLEEP_TIMER_MINUTES, TRIAL_DETAIL, TRIAL_SECONDS, TUNE_BAND_LEVEL, comfortGain, hyperNudgeIntervalWeeks, hyperStartDb, resolveTargetMinutes, shouldNudgeComfort, sleepTimerFor, stepComfortDb, trialFinished, tuneFor } from '@/audio/tuning';
@@ -33,7 +34,9 @@ const ALL_NIGHT_CAP = 0.3;
 const TUNED_LAYER_ID = 'narrowband.pitch';
 
 export default function PlayerRoute() {
-  const [sleepMode, setSleepMode] = useState(false);
+  // Round 10 (patients): the sleep sound opens in the dark sleep theme.
+  const { preset } = useLocalSearchParams<{ preset?: string }>();
+  const [sleepMode, setSleepMode] = useState(preset === 'sleep');
   // Always keep the same tree shape so toggling sleep mode does not remount the player (which would flush the log and reload the preset).
   return (
     <ThemeProvider night={sleepMode}>
@@ -129,7 +132,7 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
     if (!presetName) return Promise.resolve(false);
     const resolved = resolveNamedPreset(presetName, {
       // Round 2 (audiologist): the notch follows the plan (program.notchHz), not the latest — possibly low-confidence — re-match.
-      pitchHz: presetName === 'notched' ? (program?.notchHz ?? (notchedPresetEligible(pitchHz, assessment?.psycho?.pitchConfidence) ? pitchHz : undefined)) : pitchHz,
+      pitchHz: presetName === 'notched' && !headphoneTestsAllowed(assessment) ? undefined : presetName === 'notched' ? (program?.notchHz ?? (notchedPresetEligible(pitchHz, assessment?.psycho?.pitchConfidence) ? pitchHz : undefined)) : pitchHz,
       octaves, customSpec, customId: params.id, mixingPoint: mp.value,
       tuneHz: opts.tuneHz, tuneLevel: TUNE_BAND_LEVEL, hyperVolume: hyperStartRef.current,
     });

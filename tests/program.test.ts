@@ -486,7 +486,7 @@ test('A1 refresher: THI 30 → 45 in maintenance → adapt.refresher; startRefre
   const hb = buildMaintenanceWeeks(HYPER, prefs(), 2, { refresher: true });
   const hm = hb.flatMap((w) => w.days.flatMap((d) => d.tasks)).filter((t) => t.core && moduleOf(t)).map((t) => t.id);
   assert.deepEqual(hm, ['cbt.restructuring', 'hyper.hierarchy', 'cbt.relapse']);
-  assert.ok(hb[0].days[0].tasks.some((t) => t.id === 'hyper.exposure' && t.minutes === 30 && isBackground(t)));
+  assert.ok(hb[0].days[0].tasks.some((t) => t.id === 'hyper.exposure' && t.minutes === 120 && isBackground(t)));
   assert.ok(!hb[0].days[0].tasks.some((t) => t.id === 'sound.enrichment'));
   // Refresher week 1 skips a THI Sunday (the reminder rules skip Sundays before refresherUntil); week 2 keeps it.
   const skip = buildMaintenanceWeeks(MILD, prefs(), 2, { refresher: true, from: 3 });

@@ -53,7 +53,7 @@ export default function ProgramSetup() {
     );
   }
 
-  const riLabel = psycho?.riCategory ? t(`setup.profile.ri.${psycho.riCategory}`) : t('setup.profile.notMeasured');
+  const riLabel = psycho?.riCategory && psycho.riPositive == null ? t('psy.ri.inconclusive') : psycho?.riCategory ? t(`setup.profile.ri.${psycho.riCategory}`) : t('setup.profile.notMeasured');
   const rationaleKeys = preview ? Array.from(new Set(preview.weeks.flatMap((w) => w.rationaleKeys))) : [];
 
   return (

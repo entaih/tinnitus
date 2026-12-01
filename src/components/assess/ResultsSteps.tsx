@@ -12,7 +12,7 @@ import { diagnosisActions, type Diagnosis } from '@/clinical/diagnosis';
 import type { Assessment, Profile } from '@/clinical/types';
 import type { SeverityBand } from '@/theme/tokens';
 import type { ProgramGate } from './programGate';
-import { consultPlan, headphoneTestsAllowed } from '@/clinical/consult';
+import { consultPlan, headphoneTestsAllowed, residualReasons } from '@/clinical/consult';
 import { CauseIllustration } from '@/components/illustrations';
 
 export { topReferral };
@@ -50,7 +50,7 @@ export function ResultsSteps({ thi, dx, assessment, profile, gate, plan, onStart
   const t = useT();
   const router = useRouter();
   const appReduceMotion = useSettings((s) => s.reduceMotion);
-  const ref = topReferral(profile.triageReasons);
+  const ref = topReferral(residualReasons(assessment, profile.triageReasons));
   // Round 9 (ENT): for a 'now' / 24-hour referral the doctor step comes first; no score step without a THI.
   const urgentFirst = ref?.when === 'now' || ref?.when === 'h24';
   const scoreStep: StepId[] = thi ? ['score'] : [];

@@ -197,6 +197,15 @@ export default function HearingScreen() {
   const chartWidth = Math.min(width - space[4] * 2 - space[4] * 2, 420);
   const totalFreqs = ears.length * SCREENING_FREQS.length;
 
+  // Round 10 (audiologist): headphone tests cannot be started while an audiogram/doctor must come first.
+  if (!headphoneTestsAllowed(mergedLatest(useClinical.getState().assessments))) {
+    return (
+      <Screen>
+        <Banner tone="warning" title={t('psy.audiogramFirst')} />
+        <Button variant="ghost" title={t('common.back')} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
   return (
     <Screen scroll={phase !== 'testing'}>
       <Stack.Screen options={{ title: t('psy.hear.title') }} />

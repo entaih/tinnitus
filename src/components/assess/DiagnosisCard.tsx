@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Stethoscope, ShieldAlert, FlaskConical, ChevronDown, ChevronUp, Check, Minus, X, Compass } from 'lucide-react-native';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { useTheme } from '@/theme';
 import { Text } from '@/components/Text';
 import { Chip } from '@/components/Chip';
@@ -81,7 +82,8 @@ export function DiagnosisCard({ d, assessment, profile }: { d: Diagnosis; assess
   const id = primary?.id ?? 'central';
   const certainty = primary?.certainty ?? 'low';
   const icd = primary?.icd ?? d.base.icd;
-  const actions = diagnosisActions(d, assessment);
+  // Round 10 (ENT): the same headphone rule as the results steps and the consultation.
+  const actions = diagnosisActions(d, assessment).filter((x) => headphoneTestsAllowed(assessment) || (x.route !== '/assess/pitch' && x.route !== '/assess/hearing'));
   const path = bestPath(d, profile);
   const urgent = d.triageTier <= 2;
   const lowNoActions = certainty === 'low' && actions.length === 0;

@@ -42,6 +42,15 @@ export default function MixingPointScreen() {
       setStep('calibrate');
     } finally { setLoading(false); }
   };
+  // Round 10 (patients): opened as today's task, the quiet sound starts at once (the steps are on the next screen).
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current || typeof taskKey !== 'string' || !taskKey) return;
+    autoStarted.current = true;
+    void begin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskKey]);
+
   const blends = async () => {
     const level = Math.max(MIN_LEVEL, Math.round(eng.master * SAVE_FACTOR * 100) / 100);
     mixer.setMaster(level);

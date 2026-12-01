@@ -4,6 +4,7 @@ export const psychoStrings = {
     // shared
     'psy.capped': 'Güvenliğiniz için ses düzeyi sınırlandırıldı.',
     'psy.audiogramFirst': 'Önce hekim ve işitme testi: bu durumda kulaklıkla test önerilmez.',
+    'psy.ri.inconclusive': 'Belirsiz (ses sınırı)',
     'psy.heard': 'Duydum',
     'psy.listen': 'Dinle',
     'psy.listenAgain': 'Tekrar dinle',
@@ -337,6 +338,7 @@ export const psychoStrings = {
   en: {
     'psy.capped': 'For your safety the sound level has been limited.',
     'psy.audiogramFirst': 'Doctor and hearing test first: a headphone test is not advised in this situation.',
+    'psy.ri.inconclusive': 'Inconclusive (sound limit)',
     'psy.heard': 'I heard it',
     'psy.listen': 'Listen',
     'psy.listenAgain': 'Listen again',

@@ -91,7 +91,7 @@ export function audioReportLines(a: Assessment, t: TFn): string[] {
       const stim = ps.mmlStimulus === 'nbn'
         ? t('psy.rep.stim.nbn', { hz: ps.mmlCenterHz ?? (ps.pitchHz != null ? Math.round(ps.pitchHz) : '—') })
         : ps.mmlStimulus === 'bbn' ? t('psy.rep.stim.bbn') : t('psy.rep.stim.unknown');
-      const pos = ps.riPositive == null ? '—' : ps.riPositive ? t('psy.rep.ri.positive') : t('psy.rep.ri.negative');
+      const pos = ps.riPositive == null ? t('psy.ri.inconclusive') : ps.riPositive ? t('psy.rep.ri.positive') : t('psy.rep.ri.negative');
       lines.push(t('psy.rep.ri', {
         stim, pos,
         cat: ps.riCategory ? t(`psy.ri.cat.${ps.riCategory}`) : '—',

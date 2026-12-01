@@ -258,6 +258,15 @@ export default function PitchScreen() {
     </Pressable>
   );
 
+  // Round 10 (audiologist): headphone tests cannot be started while an audiogram/doctor must come first.
+  if (!headphoneTestsAllowed(mergedLatest(useClinical.getState().assessments))) {
+    return (
+      <Screen>
+        <Banner tone="warning" title={t('psy.audiogramFirst')} />
+        <Button variant="ghost" title={t('common.back')} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
   return (
     <Screen>
       <Stack.Screen options={{ title: t('psy.pitch.title') }} />

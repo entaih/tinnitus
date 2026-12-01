@@ -12,7 +12,7 @@ import { mergedLatest, useClinical } from '@/store/clinical';
 import { buildProfile } from '@/clinical/engine';
 import { assessmentPrefs, generateProgram, regenerateProgram, programPosition, taskKey, tasksForDay, type ProgramPrefs } from '@/clinical/program';
 import { openTask } from '@/components/home/openTask';
-import { CONSULT_STEPS, programPaused, consultPlan, consultSteps, consultToRecord, programSoundOf, type ConsultAnswers, type ConsultPlan, type ConsultStep, type RxItem } from '@/clinical/consult';
+import { CONSULT_STEPS, headphoneTestsAllowed, programPaused, consultPlan, consultSteps, consultToRecord, programSoundOf, type ConsultAnswers, type ConsultPlan, type ConsultStep, type RxItem } from '@/clinical/consult';
 
 const TYPING_MS = 350;
 const PITCH_ROUTE = '/assess/pitch?from=consult';
@@ -89,7 +89,10 @@ export default function ConsultScreen() {
     const a = mergedLatest(st.assessments);
     if (!a || !plan) return;
     const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true, soundPreset: programSoundOf(plan),
-      ...(plan.sound.preset === 'hyperacusis' && st.program && !st.program.weeks.some((w) => w.days.some((d) => d.tasks.some((x) => x.id === 'hyper.exposure'))) ? { hyperStartWeek: programPosition(st.program).week } : st.programPrefs?.hyperStartWeek ? { hyperStartWeek: st.programPrefs.hyperStartWeek } : {}) };
+      hyperStartWeek: plan.sound.preset !== 'hyperacusis' || !st.program ? undefined
+        : !st.program.weeks.some((w) => w.days.some((d) => d.tasks.some((x) => x.id === 'hyper.exposure'))) ? Math.min(programPosition(st.program).week, 12)
+          : st.programPrefs?.hyperStartWeek,
+      headphonesOk: headphoneTestsAllowed(a) };
     const hadProgram = !!st.program;
     const p = st.program ? regenerateProgram(st.program, buildProfile(a), prefs, { dose: st.program.dose ?? 'full', keepToday: true }) : generateProgram(buildProfile(a), prefs);
     st.setProgramPrefs(prefs);
@@ -285,6 +288,7 @@ function RxCard({ item, n, t, danger, actionLabel, onAction }: { item: RxItem; n
 }
 
 function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; t: TFn; pitchHz?: number; onAction: (i: RxItem) => void; onRestart: () => void }) {
+  const [showAll, setShowAll] = useState(false);
   const { colors, space } = useTheme();
   const actionLabel: Record<NonNullable<RxItem['action']>, string> = {
     pitch: 'consult.action.pitch', sound: 'consult.action.sound', crisis: 'consult.action.crisis', hearing: 'consult.action.hearing', mood: 'consult.action.mood',
@@ -304,11 +308,16 @@ function Report({ plan, t, pitchHz, onAction, onRestart }: { plan: ConsultPlan; 
       )}
       {plan.seen ? <SayBubble text={t('consult.result.seen')} /> : null}
       <SayBubble text={t(plan.blocked ? 'consult.result.urgent' : 'consult.result.planIntro')} />
-      {plan.items.map((item, i) => (
+      {(showAll ? plan.items : plan.items.slice(0, 3)).map((item, i) => (
         <RxCard key={`${item.titleKey}-${i}`} item={item} n={i + 1} t={t} danger={i === 0 && plan.blocked}
           // pitch and sound are the footer's main button: no second copy inside the card
           actionLabel={item.action && item.action !== 'pitch' && item.action !== 'sound' ? t(actionLabel[item.action]) : undefined} onAction={() => onAction(item)} />
       ))}
+      {plan.items.length > 3 && !showAll ? (
+        <Pressable accessibilityRole="button" onPress={() => setShowAll(true)} style={{ minHeight: 48, marginLeft: 40, justifyContent: 'center' }}>
+          <Text variant="bodyStrong" tone="primary">{t('consult.allSteps', { n: plan.items.length })}</Text>
+        </Pressable>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space[4] }}>
         <Pressable accessibilityRole="button" onPress={() => router.push('/assess/results')} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text variant="bodySmall" tone="primary" style={{ textDecorationLine: 'underline' }}>{t('consult.result.details')}</Text>

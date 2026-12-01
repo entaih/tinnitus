@@ -196,3 +196,10 @@ test('C16 ENT r8: loud event + hearing drop in both ears → possible sudden los
   assert.ok(plan.blocked);
   assert.ok(plan.items.some((i) => i.bodyKey === 'consult.rx.cause.earInfection'));
 });
+
+test('C17 audiologist r10: no headphone tests scheduled when they are not allowed', () => {
+  const a = asAssessment({ ...base, safety: ['chronicDischarge'] });
+  const prog = generateProgram(buildProfile(a), { minutesPerDay: 15, style: 'cbt', headphonesOk: false });
+  const ids = prog.weeks[0].days.flatMap((d) => d.tasks.map((x) => x.id));
+  assert.ok(!ids.includes('assess.pitch') && !ids.includes('assess.hearing') && !ids.includes('sound.ri'));
+});

@@ -8,6 +8,7 @@ import { useTheme } from '@/theme';
 import { TabHeader } from '@/components/home';
 import { useT } from '@/i18n';
 import { useProfile } from '@/hooks/useProfile';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { presetsByCategory, resolveSpec, type PresetCategory, type SoundPreset } from '@/audio/presets';
 
 const CATEGORIES: PresetCategory[] = ['mix', 'nature', 'noise', 'notched', 'tone'];
@@ -18,6 +19,7 @@ export default function SoundScreen() {
   const t = useT();
   const router = useRouter();
   const { assessment } = useProfile();
+  const headphonesOk = headphoneTestsAllowed(assessment);
   const pitchHz = assessment?.psycho?.pitchHz;
   const [cat, setCat] = useState<PresetCategory>('mix');
   const [octaves, setOctaves] = useState<1 | 0.5>(1);
@@ -25,6 +27,8 @@ export default function SoundScreen() {
   const eng = useSoundEngine();
 
   const openPreset = (p: SoundPreset) => {
+    // Round 10 (ENT): while an audiogram must come first, pitch-based sounds fall back to the plain background sound.
+    if (!headphonesOk && (p.id === 'notched.pink' || p.id === 'narrowband.pitch')) { router.push({ pathname: '/sound/player', params: { preset: 'enrichment' } }); return; }
     const spec = resolveSpec(p, { pitchHz, octaves });
     if (!spec) { router.push('/assess/pitch'); return; }
     if (p.id === 'notched.pink') router.push({ pathname: '/sound/player', params: { preset: 'notched', octaves: String(octaves) } });
@@ -62,13 +66,13 @@ export default function SoundScreen() {
           <Text variant="overline" tone="secondary">{t('lab.yourPitch')}</Text>
           <Text variant="numeric">{Math.round(pitchHz).toLocaleString('tr-TR')} Hz</Text>
           {pitchHz > NOTCH_MAX_HZ ? <Text variant="bodySmall" tone="secondary">{t('lab.notchTooHigh')}</Text> : null}
-          <Pressable accessibilityRole="link" onPress={() => router.push('/assess/pitch')}><Text variant="bodySmall" tone="primary">{t('lab.rematch')}</Text></Pressable>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/assess/pitch')} disabled={!headphonesOk}><Text variant="bodySmall" tone={headphonesOk ? 'primary' : 'muted'}>{t(headphonesOk ? 'lab.rematch' : 'psy.audiogramFirst')}</Text></Pressable>
         </>
       ) : (
         <>
           <Text variant="h3">{t('lab.needsPitchTitle')}</Text>
           <Text variant="bodySmall" tone="secondary">{t('lab.needsPitchBody')}</Text>
-          <Pressable accessibilityRole="link" onPress={() => router.push('/assess/pitch')}><Text variant="bodyStrong" tone="primary">{t('lab.doPitchMatch')}</Text></Pressable>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/assess/pitch')} disabled={!headphonesOk}><Text variant="bodyStrong" tone={headphonesOk ? 'primary' : 'muted'}>{t(headphonesOk ? 'lab.doPitchMatch' : 'psy.audiogramFirst')}</Text></Pressable>
         </>
       )}
     </Card>

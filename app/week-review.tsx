@@ -28,6 +28,9 @@ export default function WeekReviewScreen() {
   const { taskKey: key } = useLocalSearchParams<{ taskKey?: string }>();
   const program = useClinical((s) => s.program);
   const diary = useClinical((s) => s.diary);
+  // Round 10 (patients): in the first week, compare the first check-in with the latest one.
+  const loggedSorted = [...diary].filter((d) => typeof d.annoyance === 'number').sort((x, y) => x.date.localeCompare(y.date));
+  const sinceStart = loggedSorted.length >= 2 ? t('home.checkin.sinceStart', { first: loggedSorted[0].annoyance, cur: loggedSorted[loggedSorted.length - 1].annoyance }) : null;
   const sessions = useClinical((s) => s.sessions);
   const assessments = useClinical((s) => s.assessments);
   const completeTask = useClinical((s) => s.completeTask);
@@ -134,7 +137,7 @@ export default function WeekReviewScreen() {
             <Text variant="bodySmall" tone={compare.delta < 0 ? 'success' : compare.delta > 0 ? 'warning' : 'secondary'}>
               {compare.delta < 0 ? t('week.annoyance.down', { d: formatAvg(Math.abs(compare.delta), locale) }) : compare.delta > 0 ? t('week.annoyance.up', { d: formatAvg(compare.delta, locale) }) : t('week.annoyance.flat')}
             </Text>
-          ) : <Text variant="caption" tone="muted">{t('home.checkin.firstWeek')}</Text>}
+          ) : sinceStart ? <Text variant="bodySmall" tone="secondary">{sinceStart}</Text> : <Text variant="caption" tone="muted">{t('home.checkin.firstWeek')}</Text>}
         </Card>
         ) : null}
 

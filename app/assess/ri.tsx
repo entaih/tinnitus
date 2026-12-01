@@ -7,9 +7,10 @@ import Slider from '@react-native-community/slider';
 import { Banner, Button, Card, Chip, Disclaimer, EvidenceChip, Screen, Text, useCitation } from '@/components';
 import { CountdownRing } from '@/components/psycho';
 import { useTheme } from '@/theme';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
-import { useClinical } from '@/store/clinical';
+import { useClinical, mergedLatest } from '@/store/clinical';
 import { useAssessmentId, useProfile } from '@/hooks/useProfile';
 import { soundEngine } from '@/audio/engine';
 import { stopAllOneShots } from '@/audio/psychoPlayer';
@@ -208,6 +209,15 @@ export default function ResidualInhibitionScreen() {
   const nextT = SCHEDULE[scheduleIndex.current];
   const trialsLabel = t('psy.ri.trials', { n: trials, max: maxTrials });
 
+  // Round 10 (audiologist): headphone tests cannot be started while an audiogram/doctor must come first.
+  if (!headphoneTestsAllowed(mergedLatest(useClinical.getState().assessments))) {
+    return (
+      <Screen>
+        <Banner tone="warning" title={t('psy.audiogramFirst')} />
+        <Button variant="ghost" title={t('common.back')} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
   return (
     <Screen>
       <Stack.Screen options={{ title: t('psy.ri.title') }} />

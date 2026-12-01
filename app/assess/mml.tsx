@@ -5,9 +5,10 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import { Banner, Button, Card, Chip, Disclaimer, Screen, Text } from '@/components';
 import { useTheme } from '@/theme';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
-import { useClinical } from '@/store/clinical';
+import { useClinical, mergedLatest } from '@/store/clinical';
 import { useAssessmentId, useProfile } from '@/hooks/useProfile';
 import { soundEngine } from '@/audio/engine';
 import { stopAllOneShots } from '@/audio/psychoPlayer';
@@ -107,6 +108,15 @@ export default function MmlScreen() {
   const riParams = maskLevel != null ? `?mask=${maskLevel}&stim=${masker.stimulus}${masker.centerHz ? `&hz=${masker.centerHz}` : ''}` : '';
   const stimulusLabel = masker.stimulus === 'nbn' ? t('psy.mml.stimulus.nbn', { hz: masker.centerHz ?? 0 }) : t('psy.mml.stimulus.bbn');
 
+  // Round 10 (audiologist): headphone tests cannot be started while an audiogram/doctor must come first.
+  if (!headphoneTestsAllowed(mergedLatest(useClinical.getState().assessments))) {
+    return (
+      <Screen>
+        <Banner tone="warning" title={t('psy.audiogramFirst')} />
+        <Button variant="ghost" title={t('common.back')} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
   return (
     <Screen>
       <Stack.Screen options={{ title: t('psy.mml.title') }} />

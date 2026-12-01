@@ -41,6 +41,8 @@ export interface ProgramPrefs {
   riNotApplicable?: boolean;
   /** Round 8 (audiologist): programme week in which graded exposure started (re-plans into hyperacusis start at 60 min). */
   hyperStartWeek?: number;
+  /** Round 10 (audiologist): false = headphone tests (pitch, hearing screen, RI) are not scheduled (infected ear, audiogram first). */
+  headphonesOk?: boolean;
 }
 
 export type Dose = 'full' | 'light';
@@ -293,11 +295,12 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
     const weekOneMeasurements = (day: number): string[] => {
       if (acute || w !== 1) return [];
       const list: string[] = [];
-      if (day === 2 && ph.includes('tonal') && !prefs.pitchHz) list.push('assess.pitch');
+      const hp = prefs.headphonesOk !== false;
+      if (hp && day === 2 && ph.includes('tonal') && !prefs.pitchHz) list.push('assess.pitch');
       if (day === 3 && !prefs.causesDone) list.push('assess.causes');
-      if (day === 4 && !prefs.hearingDone && (hearing || ph.includes('noiseInduced'))) list.push('assess.hearing');
+      if (hp && day === 4 && !prefs.hearingDone && (hearing || ph.includes('noiseInduced'))) list.push('assess.hearing');
       // RI test on day 4 (sprint 3 E7): it is the core of its day (no practice), so it is never pushed behind "Daha fazla".
-      if (day === 4 && prefs.riPositive === undefined && !prefs.riNotApplicable) list.push('sound.ri');
+      if (hp && day === 4 && prefs.riPositive === undefined && !prefs.riNotApplicable) list.push('sound.ri');
       if (day === 5 && !prefs.examDone) list.push('assess.exam');
       return list;
     };
@@ -421,10 +424,16 @@ export function regenerateProgram(prev: Program, profile: Profile, prefs: Progra
   const pos = programPosition(prev, opts.now ?? new Date());
   const now = new Date().toISOString();
   // Round 7 (audiologist): in maintenance only the sound task is swapped inside the existing blocks (structure kept).
-  if (opts.keepToday && prev.phase === 'maintenance' && !profile.drivers.includes('hyperacusis')) {
+  if (opts.keepToday && prev.phase === 'maintenance') {
+    const hyperNow = profile.drivers.includes('hyperacusis');
     const to = notchHz ? 'sound.notched' : 'sound.enrichment';
-    const swapSound = (x: ProgramTask): ProgramTask => (x.id === 'sound.notched' || x.id === 'sound.enrichment' ? { ...x, id: to, titleKey: `unit.${to}`, route: to === 'sound.notched' ? '/sound/player?preset=notched' : '/sound/player?preset=enrichment' } : x);
-    const swapped = prev.weeks.map((w, i) => (i < pos.week - 1 ? w : { ...w, days: w.days.map((d) => (i === pos.week - 1 && d.day <= pos.day ? d : { ...d, tasks: d.tasks.map(swapSound) })) }));
+    const swapSound = (x: ProgramTask, weeksIn: number): ProgramTask => (x.id === 'sound.notched' || x.id === 'sound.enrichment'
+      ? hyperNow
+        // Round 10 (audiologist): graded exposure from 60 min, +30 min a week (speaker, comfort ceiling in the player)
+        ? { ...task('hyper.exposure', { minutes: hyperExposureMinutes(weeksIn) }) }
+        : { ...x, id: to, titleKey: `unit.${to}`, route: to === 'sound.notched' ? '/sound/player?preset=notched' : '/sound/player?preset=enrichment' }
+      : x);
+    const swapped = prev.weeks.map((w, i) => (i < pos.week - 1 ? w : { ...w, days: w.days.map((d) => (i === pos.week - 1 && d.day <= pos.day ? d : { ...d, tasks: d.tasks.map((x) => swapSound(x, i - pos.week + 2)) })) }));
     return { ...prev, weeks: swapped, notchHz, prescribedAt: now };
   }
   // Round 7 (audiologist): past weeks AND the days of this week up to today stay as they were (their keys and progress);
@@ -555,7 +564,8 @@ export function buildMaintenanceWeeks(profile: Profile, prefs: ProgramPrefs, n =
       // Optional daily practice (not on the THI Sunday and not next to a refresher module in the light dose).
       if (!thiDay && !(light && core)) tasks.push(task(pool[((mIdx - 1) * 7 + day - 1) % pool.length]));
       if (day === 7) tasks.push(task('review.weekly'));
-      if (hyper) tasks.push(task('hyper.exposure', { minutes: MAINTENANCE_SOUND_MINUTES }));
+      // Round 10 (audiologist): maintenance keeps a full exposure dose (graded build-up happened in the structured weeks).
+      if (hyper) tasks.push(task('hyper.exposure', { minutes: Math.max(MAINTENANCE_SOUND_MINUTES, 120) }));
       else if (soundOn) tasks.push(task(prefs.soundPreset === 'notched' && prefs.pitchHz ? 'sound.notched' : 'sound.enrichment', { minutes: MAINTENANCE_SOUND_MINUTES }));
       days.push({ day, tasks });
     }

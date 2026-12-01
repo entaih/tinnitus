@@ -8,9 +8,10 @@ import Slider from '@react-native-community/slider';
 import { Ear, Play } from 'lucide-react-native';
 import { Banner, Button, Card, Disclaimer, Screen, Stepper, Text } from '@/components';
 import { useTheme } from '@/theme';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
-import { useClinical } from '@/store/clinical';
+import { useClinical, mergedLatest } from '@/store/clinical';
 import { useAssessmentId, useProfile } from '@/hooks/useProfile';
 import { soundEngine } from '@/audio/engine';
 import { playToneOnce, sleep, stopAllOneShots } from '@/audio/psychoPlayer';
@@ -141,6 +142,15 @@ export default function LoudnessScreen() {
 
   const atypical = dbSl != null && loudnessMatch(level, thresholdDb ?? 0).atypical;
 
+  // Round 10 (audiologist): headphone tests cannot be started while an audiogram/doctor must come first.
+  if (!headphoneTestsAllowed(mergedLatest(useClinical.getState().assessments))) {
+    return (
+      <Screen>
+        <Banner tone="warning" title={t('psy.audiogramFirst')} />
+        <Button variant="ghost" title={t('common.back')} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
   return (
     <Screen scroll={phase !== 'threshold'}>
       <Stack.Screen options={{ title: t('psy.loud.title') }} />
