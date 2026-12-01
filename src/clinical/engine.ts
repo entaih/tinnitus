@@ -78,12 +78,14 @@ export function pta4Hl(a: Assessment): number | null {
 const DAY_MS = 86_400_000;
 const daysSinceIso = (iso: string) => (Date.now() - new Date(iso).getTime()) / DAY_MS;
 /** Round 3 (ENT): "began within the last month" is only true for 30 days after the consultation that recorded it. */
+/** Round 7 (ENT): an ear infection counts for 30 days from the day it was reported. */
+export const earInfectionActive = (a: Assessment) => !!a.redFlags?.earInfection && daysSinceIso(a.redFlags.earInfectionAt ?? a.quick?.date ?? new Date().toISOString()) <= 30;
 export const quickRecent = (a: Assessment) => !!a.quick?.recent && daysSinceIso(a.quick.date) <= 30;
 
 const TIER_OF_REASON: Record<string, Tier> = {
   'triage.selfHarm': 0, 'triage.neuro': 0, 'triage.vertigo': 0,
   'triage.suddenHL': 1, 'triage.possibleSSNHL': 1, 'triage.recentTrauma': 1,
-  'triage.earInfection': 2, 'triage.recentHearingDrop': 2, 'triage.chronicDischarge': 2, 'triage.recentUnilateralHL': 2, 'triage.severeDistressQuick': 2,
+  'triage.earInfection': 2, 'triage.acousticTrauma': 2, 'triage.recentHearingDrop': 2, 'triage.chronicDischarge': 2, 'triage.recentUnilateralHL': 2, 'triage.severeDistressQuick': 2,
   'triage.rapidWorsening': 2, 'triage.severeDistress': 2, 'triage.pulsatileUrgent': 2, 'triage.mentalHealth': 2,
   // Round 2 (ENT): every pulsatile tinnitus is seen within 2 weeks (imaging decided by ENT) — tier 2, one deadline everywhere.
   'triage.pulsatile': 2, 'triage.unilateral': 3, 'triage.otorrhoea': 3, 'triage.trauma': 3, 'triage.ototoxic': 3,
@@ -109,6 +111,8 @@ export function computeTriage(a: Assessment): TriageResult {
   if (rf?.neuroSigns) push('triage.neuro');
   if (rf?.vertigo) push('triage.vertigo');
   if (rf?.suddenHearingLoss) push('triage.suddenHL');
+  // Round 7 (ENT): a loud event within the last month (acoustic trauma) — audiogram first.
+  if (a.causeAnswers?.loudEventOnset && quickRecent(a)) push('triage.acousticTrauma');
   // Round 1 (ENT): a new (< 1 month) one-sided tinnitus with fullness or a hearing drop may be an unnoticed sudden hearing loss.
   if (!rf?.suddenHearingLoss && quickRecent(a) && (h?.side === 'left' || h?.side === 'right') && (h?.earFullness || h?.hearingDifficulty)) push('triage.possibleSSNHL');
   if (rf?.rapidWorsening) push('triage.rapidWorsening');
@@ -122,7 +126,7 @@ export function computeTriage(a: Assessment): TriageResult {
   }
   if (unilateral) push('triage.unilateral');
   // Round 2 (ENT): acute infection → GP in 24–48 h; chronic/foul discharge → ENT in 2 weeks; a recent injury → ENT in 24 h.
-  if (rf?.earInfection && (!a.quick || daysSinceIso(a.quick.date) <= 30)) push('triage.earInfection');
+  if (earInfectionActive(a)) push('triage.earInfection');
   if (rf?.chronicDischarge) push('triage.chronicDischarge');
   if (rf?.otorrhoeaOrPain && !rf.earInfection && !rf.chronicDischarge) push('triage.otorrhoea');
   if (rf?.recentTrauma) push('triage.recentTrauma');

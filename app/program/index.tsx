@@ -9,11 +9,14 @@ import { formatDate, useLocale, useT } from '@/i18n';
 import { useClinical , mergedLatest } from '@/store/clinical';
 import { adaptationAdvice, adherence, assessmentPrefs, dayCompletion, isProgramFinished, maintenanceWeekOf, programPosition, refresherActive, regenerateProgram, taskKey, tasksForDay, type Dose, type ProgramPrefs } from '@/clinical/program';
 import { useProfile } from '@/hooks/useProfile';
+import { programPaused } from '@/clinical/consult';
 import { consequencesOf, consequenceText } from '@/clinical/consequences';
 import { QUESTIONNAIRES, scoreQuestionnaire } from '@/clinical/questionnaires';
 import type { QuestionnaireResult } from '@/clinical/types';
 
 export default function ProgramScreen() {
+  // Round 7 (ENT): tasks cannot be started while a red flag that needs a doctor first is open.
+  const paused = programPaused(mergedLatest(useClinical((st) => st.assessments)));
   const { colors, space, radius } = useTheme();
   const t = useT();
   const locale = useLocale();
@@ -187,7 +190,7 @@ export default function ProgramScreen() {
           <View>
             {pending.map((task) => {
               const key = taskKey(week, day, task.id);
-              return <TaskRow key={key} task={task} done={false} onStart={isFuture ? undefined : () => openTask(task, key)} onToggleDone={isFuture ? undefined : () => toggle(key)} />;
+              return <TaskRow key={key} task={task} done={false} onStart={isFuture || paused ? undefined : () => openTask(task, key)} onToggleDone={isFuture ? undefined : () => toggle(key)} />;
             })}
           </View>
           {pending.length === 0 && morePending.length === 0 && tasks.length > 0 ? <Text variant="bodySmall" tone="secondary">{t('home.today.allDone')}</Text> : null}
@@ -202,7 +205,7 @@ export default function ProgramScreen() {
                   <Text variant="caption" tone="secondary">{t('task.optionalExtra')}</Text>
                   {morePending.map((task) => {
                     const key = taskKey(week, day, task.id);
-                    return <TaskRow key={key} task={task} done={false} onStart={isFuture ? undefined : () => openTask(task, key)} onToggleDone={isFuture ? undefined : () => toggle(key)} />;
+                    return <TaskRow key={key} task={task} done={false} onStart={isFuture || paused ? undefined : () => openTask(task, key)} onToggleDone={isFuture ? undefined : () => toggle(key)} />;
                   })}
                 </View>
               ) : null}

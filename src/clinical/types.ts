@@ -22,6 +22,8 @@ export interface RedFlags {
   pulsatileNewUnilateral?: boolean;  // pulsatile + new (<3 m) and one-sided (dAVF clue)
   /** Round 2 (ENT): ear pain, fever or discharge that began in the last days (acute infection) */
   earInfection?: boolean;
+  /** Round 7 (ENT): when the ear infection was reported (its 30-day window runs from here, not from the consultation). */
+  earInfectionAt?: string;
   /** Round 2 (ENT): discharge for weeks or foul-smelling (chronic otitis / cholesteatoma) */
   chronicDischarge?: boolean;
   /** Round 2 (ENT): head injury or barotrauma (diving, flight) within the last month */

@@ -8,7 +8,8 @@ import { ThemeProvider, useTheme } from '@/theme';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/i18n';
 import { getLocales } from 'expo-localization';
-import { installNotificationHandler } from '@/notifications';
+import { installNotificationHandler, syncPauseNotifications } from '@/notifications';
+import { useClinical } from '@/store/clinical';
 import { bootProfiles } from '@/store/profileSwitch';
 
 function Navigator() {
@@ -37,6 +38,9 @@ function Navigator() {
 
 export default function RootLayout() {
   const { locale, onboarded, setLocale } = useSettings();
+  // Round 7 (ENT): every change of the clinical record re-checks whether reminders must pause or come back.
+  const assessmentsForPause = useClinical((s) => s.assessments);
+  useEffect(() => { void syncPauseNotifications(); }, [assessmentsForPause]);
   // People profiles: load the active person's stores before the first screen renders (a few ms from AsyncStorage).
   const [profilesReady, setProfilesReady] = useState(false);
   useEffect(() => { void bootProfiles().finally(() => setProfilesReady(true)); }, []);

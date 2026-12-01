@@ -401,3 +401,22 @@ export async function scheduleWeeklyReview(weekday: number, hour: number, title:
 export async function cancelWeeklyReview(id: string | null | undefined): Promise<void> {
   await cancelScheduled(id);
 }
+
+/**
+ * Round 7 (ENT): keeps reminders in line with a pause. Paused → weekday reminders and the re-entry nudge are cancelled
+ * (also ones scheduled before the red flag); not paused → weekday reminders are restored if the user had a reminder hour.
+ * Never throws.
+ */
+export async function syncPauseNotifications(): Promise<void> {
+  try {
+    const paused = programPaused(mergedLatest(useClinical.getState().assessments));
+    const s = useSettings.getState();
+    if (paused) {
+      await cancelReminders();
+      await cancelReentryNudge();
+    } else if (s.reminderHour != null && !s.reminderIds.length && useClinical.getState().program) {
+      const ids = await scheduleWeekdayReminders(s.reminderHour);
+      useSettings.getState().setReminderIds(ids);
+    }
+  } catch (e) { console.warn('syncPauseNotifications', e); }
+}

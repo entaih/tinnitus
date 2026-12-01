@@ -1,5 +1,5 @@
 import type { Profile } from '@/clinical/types';
-import { HARD_BLOCK, clinicianSeenCovers } from '@/clinical/consult';
+import { HARD_BLOCK, clinicianSeenCovers, pauseReasons, residualReasons } from '@/clinical/consult';
 import type { Assessment } from '@/clinical/types';
 /** Reasons that require an explicit "I have booked my doctor appointment" acknowledgement first. */
 const NEEDS_ACK = ['triage.pulsatile', 'triage.pulsatileUrgent'];
@@ -22,6 +22,8 @@ export function programGate(profile: Profile | null, tier: number | null, assess
   const reasons = profile.triageReasons;
   const urgent = profile.triage === 'urgent';
   const seen = clinicianSeenCovers(assessment, reasons);
+  // Round 7 (ENT): a programme never starts while a pause reason (hard or 24-hour) is still open.
+  if (assessment && pauseReasons(residualReasons(assessment, reasons)).length) return { blocked: true, needsAck: false, reasonKey: 'results.program.blocked' };
   const blocked = !seen && urgent && (tier === 0 || tier === 1 || reasons.some((r) => HARD_BLOCK.includes(r)));
   if (blocked) return { blocked: true, needsAck: false, reasonKey: 'results.program.blocked' };
   const needsAck = tier === 2 || urgent || reasons.some((r) => NEEDS_ACK.includes(r));

@@ -12,6 +12,7 @@ import { diagnosisActions, type Diagnosis } from '@/clinical/diagnosis';
 import type { Assessment, Profile } from '@/clinical/types';
 import type { SeverityBand } from '@/theme/tokens';
 import type { ProgramGate } from './programGate';
+import { consultPlan } from '@/clinical/consult';
 import { CauseIllustration } from '@/components/illustrations';
 
 export { topReferral };
@@ -146,7 +147,7 @@ export function ResultsSteps({ thi, dx, assessment, profile, gate, plan, onStart
             {/* Where in the hearing pathway (or head/neck) the likely cause sits, highlighted. */}
             <View style={{ alignItems: 'center' }}><CauseIllustration causeId={causeId} width={330} accessibilityLabel={t(`cause.${causeId}.plain`)} /></View>
             <Text variant="overline" tone="secondary" center>{t('simple.cause.overline')}</Text>
-            <Text variant="h1" center accessibilityRole="header">{t(`cause.${causeId}.plain`)}</Text>
+            <Text variant="h1" center accessibilityRole="header">{assessment.quick ? t(consultPlan(assessment).layKey) : t(`cause.${causeId}.plain`)}</Text>
             <Text variant="bodyStrong" center tone={certainty === 'high' ? 'success' : certainty === 'moderate' ? 'primary' : 'warning'}>{t(`simple.cause.certainty.${certainty}`)}</Text>
             {action ? (
               <Pressable

@@ -163,11 +163,22 @@ test('C13 ENT r4: a discharging ear gets speaker sound only (no pitch test, no h
 test('C14 ENT r6: an ear infection pauses the programme until "examined" or 30 days; self-harm never pauses coping tools', () => {
   const now = new Date().toISOString();
   const inf = asAssessment({ ...base, safety: ['earInfection'] }, {});
-  const fresh = { ...inf, quick: { ...inf.quick!, date: now } };
+  const fresh = { ...inf, redFlags: { ...inf.redFlags!, earInfectionAt: now }, quick: { ...inf.quick!, date: now } };
   assert.ok(programPaused(fresh));
   assert.ok(!programPaused({ ...fresh, quick: { ...fresh.quick!, clinicianSeenAt: now, clinicianSeenFor: ['triage.earInfection'] } }));
-  const old = { ...inf, quick: { ...inf.quick!, date: new Date(Date.now() - 40 * 86_400_000).toISOString() } };
+  const forty = new Date(Date.now() - 40 * 86_400_000).toISOString();
+  const old = { ...inf, redFlags: { ...inf.redFlags!, earInfectionAt: forty }, quick: { ...inf.quick!, date: forty } };
   assert.ok(!programPaused(old), 'the infection flag expires after 30 days');
   const harm = asAssessment({ ...base, mood: ['selfHarm'] });
   assert.ok(!programPaused({ ...harm, quick: { ...harm.quick!, date: now } }));
+});
+
+test('C15 ENT r7: a recent loud event → ENT + audiology 2 weeks, no headphone pitch test, no notch', () => {
+  const now = new Date().toISOString();
+  const a0 = asAssessment({ ...base, onset: ['lt1m'], ear: ['noise'] });
+  const a = { ...a0, quick: { ...a0.quick!, date: now } };
+  assert.ok(computeTriage(a).reasons.includes('triage.acousticTrauma'));
+  const plan = consultPlan(a);
+  assert.equal(plan.sound.needsPitch, false);
+  assert.notEqual(plan.sound.preset, 'notched');
 });

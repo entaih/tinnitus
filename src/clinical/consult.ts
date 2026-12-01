@@ -8,7 +8,7 @@
  * who confirms it.
  */
 import type { Assessment, CaseHistory, Character, Onset, Profile, RedFlags, Side } from './types';
-import { buildProfile, computeTriage, toHlEstimate } from './engine';
+import { buildProfile, computeTriage, earInfectionActive, quickRecent, toHlEstimate } from './engine';
 import { diagnose, type Diagnosis } from './diagnosis';
 import { CAUSES, type CauseId } from './causes';
 import { REFERRAL, topReferral } from './journey';
@@ -90,6 +90,7 @@ export function consultToRecord(a: ConsultAnswers, now = new Date()): ConsultRec
     otorrhoeaOrPain: has(a, 'safety', 'earInfection') || has(a, 'safety', 'chronicDischarge'),
     headTrauma: has(a, 'safety', 'trauma'),
     earInfection: has(a, 'safety', 'earInfection'),
+    ...(has(a, 'safety', 'earInfection') ? { earInfectionAt: now.toISOString() } : {}),
     chronicDischarge: has(a, 'safety', 'chronicDischarge'),
     recentTrauma: has(a, 'safety', 'trauma') && onsetRaw === 'lt1m',
     selfHarm: moodRaw === 'selfHarm',
@@ -160,7 +161,7 @@ export function soundRx(a: Assessment, profile: Profile): SoundRx {
   if (h?.hearingAidUser) return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.aid' };
   const pitched = h?.character === 'tonal' || h?.character === 'hissing';
   if (!pitched) return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.enrichment' };
-  const notchCandidate = h?.character === 'tonal' && !profile.drivers.includes('hearingLoss');
+  const notchCandidate = h?.character === 'tonal' && !profile.drivers.includes('hearingLoss') && !a.redFlags?.suddenHearingLoss && !a.causeAnswers?.loudEventOnset;
   if (pitch == null) return { preset: notchCandidate ? 'notched' : 'enrichment', needsPitch: true, whyKey: 'consult.sound.why.findPitch' };
   if (pitch > TONAL_MAX_HZ) return { preset: 'enrichment', needsPitch: false, pitchHz: Math.round(pitch), whyKey: 'consult.sound.why.tooHigh' };
   if (notchCandidate && a.psycho?.pitchConfidence === 'high' && hearingAtPitch(a, pitch)?.reduced) return { preset: 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.hearingAtPitch', pitchHz: Math.round(pitch) };
@@ -242,9 +243,10 @@ export function consultPlan(a: Assessment): ConsultPlan {
   const seen = clinicianSeenCovers(a, tri.reasons);
   const blocked = !seen && (tri.tier <= 1 || tri.reasons.some((r) => HARD_BLOCK.includes(r)));
   // Round 4 (ENT): no headphones (pitch test, hearing screen) in an infected or discharging ear — speaker sound only.
-  const earDisease = !!a.redFlags?.earInfection || !!a.redFlags?.chronicDischarge;
+  const earDisease = earInfectionActive(a) || !!a.redFlags?.chronicDischarge;
   const sound0 = soundRx(a, profile);
-  const sound: SoundRx = earDisease ? { preset: sound0.preset === 'hyperacusis' ? 'hyperacusis' : 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.speaker' } : sound0;
+  const acoustic = tri.reasons.includes('triage.acousticTrauma');
+  const sound: SoundRx = acoustic && !earDisease ? { ...sound0, preset: sound0.preset === 'notched' ? 'enrichment' : sound0.preset, needsPitch: false, whyKey: sound0.preset === 'hyperacusis' ? sound0.whyKey : 'consult.sound.why.enrichment' } : earDisease ? { preset: sound0.preset === 'hyperacusis' ? 'hyperacusis' : 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.speaker' } : sound0;
   const items: RxItem[] = [];
   const d = profile.drivers;
   const certainty = dx.primary?.certainty ?? 'low';
@@ -265,6 +267,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
     if (tri.reasons.includes('triage.neuro')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.neuro' });
     else if (tri.reasons.includes('triage.vertigo')) items.unshift({ titleKey: 'consult.rx.emergency.title', bodyKey: 'consult.rx.emergency.vertigo' });
     if (ssnhl) items.push({ titleKey: 'consult.rx.cause.title', bodyKey: 'consult.rx.cause.ssnhl' });
+    if (tri.reasons.includes('triage.recentTrauma')) items.push({ titleKey: 'consult.rx.cause.title', bodyKey: 'consult.rx.cause.traumaRecent' });
     return { dx, profile, causeId: ssnhl ? 'ssnhl' : causeId, certainty, referral: ref, blocked, seen, sound, items, layKey: `consult.lay.${ssnhl ? 'ssnhl' : causeId}` };
   }
 
