@@ -12,7 +12,7 @@ import { diagnosisActions, type Diagnosis } from '@/clinical/diagnosis';
 import type { Assessment, Profile } from '@/clinical/types';
 import type { SeverityBand } from '@/theme/tokens';
 import type { ProgramGate } from './programGate';
-import { consultPlan } from '@/clinical/consult';
+import { consultPlan, headphoneTestsAllowed } from '@/clinical/consult';
 import { CauseIllustration } from '@/components/illustrations';
 
 export { topReferral };
@@ -51,7 +51,10 @@ export function ResultsSteps({ thi, dx, assessment, profile, gate, plan, onStart
   const router = useRouter();
   const appReduceMotion = useSettings((s) => s.reduceMotion);
   const ref = topReferral(profile.triageReasons);
-  const steps: StepId[] = ['score', ...(ref ? (['doctor'] as const) : []), 'cause', 'program'];
+  // Round 9 (ENT): for a 'now' / 24-hour referral the doctor step comes first; no score step without a THI.
+  const urgentFirst = ref?.when === 'now' || ref?.when === 'h24';
+  const scoreStep: StepId[] = thi ? ['score'] : [];
+  const steps: StepId[] = urgentFirst ? ['doctor', ...scoreStep, 'cause', 'program'] : [...scoreStep, ...(ref ? (['doctor'] as const) : []), 'cause', 'program'];
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)];
   const next = () => setI((x) => Math.min(x + 1, steps.length - 1));
@@ -65,7 +68,7 @@ export function ResultsSteps({ thi, dx, assessment, profile, gate, plan, onStart
   const causeId = primary?.id ?? 'central';
   const certainty = primary?.certainty ?? 'low';
   // Offer one optional test only while certainty is not high (less to read when it would add little).
-  const action = certainty === 'high' ? undefined : diagnosisActions(dx, assessment)[0];
+  const action = certainty === 'high' ? undefined : diagnosisActions(dx, assessment).filter((x) => headphoneTestsAllowed(assessment) || (x.route !== '/assess/pitch' && x.route !== '/assess/hearing'))[0];
 
   // No confirmation dialog: the doctor reminder is printed on this screen, and one tap must be enough.
   const start = () => { if (!gate.blocked) onStart(); };

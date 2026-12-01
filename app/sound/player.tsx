@@ -21,6 +21,7 @@ import { PRESETS, presetById, resolveNamedPreset, resolveSpec, type NamedPreset 
 import { useMixingPoint, useOnceFlag } from '@/audio/mixingPoint';
 import { hyperacusisCeilingDb } from '@/audio/examTests';
 import { notchedPresetEligible } from '@/audio/psychoacoustics';
+import { earInfectionActive } from '@/clinical/engine';
 import { completeSoundTaskIfReached, loggedMinutesToday } from '@/components/sound/soundTask';
 import { dbToGain } from '@/audio/dsp';
 import { HYPER_COMFORT_START_DB, NIGHT_SLEEP_TIMER_MINUTES, TRIAL_DETAIL, TRIAL_SECONDS, TUNE_BAND_LEVEL, comfortGain, hyperNudgeIntervalWeeks, hyperStartDb, resolveTargetMinutes, shouldNudgeComfort, sleepTimerFor, stepComfortDb, trialFinished, tuneFor } from '@/audio/tuning';
@@ -28,6 +29,7 @@ import { HYPER_COMFORT_START_DB, NIGHT_SLEEP_TIMER_MINUTES, TRIAL_DETAIL, TRIAL_
 type Params = { timer?: string; preset?: string; spec?: string; id?: string; octaves?: string; taskKey?: string; minutes?: string; trial?: string; hp?: string; ok?: string };
 const NAMED: NamedPreset[] = ['enrichment', 'sleep', 'hyperacusis', 'notched', 'ri', 'custom'];
 const KEEP_AWAKE_TAG = 'dingin.player';
+const ALL_NIGHT_CAP = 0.3;
 const TUNED_LAYER_ID = 'narrowband.pitch';
 
 export default function PlayerRoute() {
@@ -143,7 +145,7 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
     if (prevMin > 0 && !trial) logSession({ type: 'sound', minutes: prevMin, detail: JSON.stringify({ preset: eng.presetId ?? 'custom', taskKey: prevKey ?? undefined }) });
     completeSoundTaskIfReached(prevKey);
     mixer.setTask(taskKey ?? null);
-    const loadCap = params.timer === 'none' ? Math.min(maxVolume, 0.3) : maxVolume;
+    const loadCap = params.timer === 'none' ? Math.min(maxVolume, ALL_NIGHT_CAP) : maxVolume;
     return mixer.load(resolved.layers, Math.min(resolved.volume, loadCap), timer, resolved.titleKey, resolved.presetId ?? null)
       .then(() => true)
       .catch((e) => { console.warn('player load failed', e); return false; })
@@ -205,7 +207,9 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
   // Sprint 3 C1 — headphone check once before the first real sound (`settings.headphoneCheckedAt`); never for the trial.
   // Coming back from /assess/headphone-check (`hp`/`ok` params present) counts as checked, passed or skipped.
   // Round 6: no headphone prompt for an infected or discharging ear (speaker only).
-  const earDisease = !!assessment?.redFlags?.earInfection || !!assessment?.redFlags?.chronicDischarge;
+  const earDisease = (!!assessment && earInfectionActive(assessment)) || !!assessment?.redFlags?.chronicDischarge;
+  // Round 9 (audiologist): all night = the sleep route without a timer OR the sleep sound with the timer chip off.
+  const allNight = params.timer === 'none' || (presetName === 'sleep' && eng.timerMinutes == null);
   const [hpGate, setHpGate] = useState(() => !trial && needsHeadphoneCheck() && !earDisease);
   useEffect(() => {
     if (params.hp != null || params.ok != null) { markHeadphoneChecked(); setHpGate(false); }
@@ -351,15 +355,15 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
 
         {/* Timer */}
         <SectionHeader title={t('player.timer.title')} />
-        <TimerChips value={eng.timerMinutes} options={timerOptions} onChange={(m) => mixer.setTimer(m)} />
+        <TimerChips value={eng.timerMinutes} options={timerOptions} onChange={(m) => { mixer.setTimer(m); if (m == null && presetName === 'sleep') mixer.setMaster(Math.min(eng.master, ALL_NIGHT_CAP)); }} />
         <Text variant="caption" tone="secondary">{t('player.timer.hint')}</Text>
         {presetName === 'sleep' && nightNow ? <Text variant="caption" tone="primary">{t('player.timer.night', { n: NIGHT_SLEEP_TIMER_MINUTES })}</Text> : null}
 
         {/* Volume */}
         <Card>
           {/* Round 7 (audiologist): hyperacusis never above its comfort/LDL ceiling; the all-night sleep sound stays low. */}
-          <VolumeSlider label={t('player.volume')} value={eng.master} onChange={(v) => mixer.setMaster(v)} cap={presetName === 'hyperacusis' ? Math.min(maxVolume, ldlCeiling) : params.timer === 'none' ? Math.min(maxVolume, 0.3) : maxVolume} />
-          {params.timer === 'none' ? <Text variant="caption" tone="secondary">{t('player.allNightNote')}</Text> : null}
+          <VolumeSlider label={t('player.volume')} value={eng.master} onChange={(v) => mixer.setMaster(v)} cap={presetName === 'hyperacusis' ? Math.min(maxVolume, ldlCeiling) : allNight ? Math.min(maxVolume, ALL_NIGHT_CAP) : maxVolume} />
+          {allNight ? <Text variant="caption" tone="secondary">{t('player.allNightNote')}</Text> : null}
           {presetName === 'enrichment' || presetName === 'notched' ? (
             mp.value != null ? <Text variant="bodySmall" tone="secondary">{t('player.mixingHint', { pct: Math.round(mp.value * 100) })}</Text> : null
           ) : null}

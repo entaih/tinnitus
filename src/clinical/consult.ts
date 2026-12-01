@@ -207,6 +207,16 @@ export const HARD_BLOCK = ['triage.selfHarm', 'triage.neuro', 'triage.vertigo', 
 /** Causes whose own treatment text already sends the user to a hearing test (no separate hearing item). */
 const HEARING_IN_CAUSE: CauseId[] = ['noiseCochlear', 'presbycusis', 'otosclerosis', 'retrocochlear', 'ssnhl'];
 
+/** Round 9 (ENT): reasons for which an audiogram must come first — no headphone pitch test, no notch. */
+export const AUDIOGRAM_FIRST = ['triage.acousticTrauma', 'triage.recentHearingDrop', 'triage.recentUnilateralHL', 'triage.possibleSSNHL', 'triage.suddenHL'];
+/** Round 9 (ENT): headphone tests (pitch match, hearing screen) are not offered with an infected/discharging ear, an open
+ *  audiogram-first reason or a paused programme. */
+export function headphoneTestsAllowed(a: Assessment | null | undefined): boolean {
+  if (!a) return true;
+  const reasons = computeTriage(a).reasons;
+  return !(earInfectionActive(a) || a.redFlags?.chronicDischarge || AUDIOGRAM_FIRST.some((r) => reasons.includes(r)) || programPaused(a));
+}
+
 /** Hard-block reasons in force (tier 0–1 reasons and the shared hard-block list). */
 export const hardReasons = (reasons: string[]) => reasons.filter((r) => HARD_BLOCK.includes(r));
 /** Round 6 (ENT): reasons that pause a running programme — hard blocks and 24-hour referrals (self-harm never pauses coping tools). */
@@ -245,7 +255,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
   // Round 4 (ENT): no headphones (pitch test, hearing screen) in an infected or discharging ear — speaker sound only.
   const earDisease = earInfectionActive(a) || !!a.redFlags?.chronicDischarge;
   const sound0 = soundRx(a, profile);
-  const acoustic = ['triage.acousticTrauma', 'triage.recentHearingDrop', 'triage.recentUnilateralHL'].some((r) => tri.reasons.includes(r));
+  const acoustic = AUDIOGRAM_FIRST.some((r) => tri.reasons.includes(r));
   const sound: SoundRx = acoustic && !earDisease ? { ...sound0, preset: sound0.preset === 'notched' ? 'enrichment' : sound0.preset, needsPitch: false, whyKey: sound0.preset === 'hyperacusis' ? sound0.whyKey : 'consult.sound.why.enrichment' } : earDisease ? { preset: sound0.preset === 'hyperacusis' ? 'hyperacusis' : 'enrichment', needsPitch: false, whyKey: 'consult.sound.why.speaker' } : sound0;
   const items: RxItem[] = [];
   const d = profile.drivers;
@@ -278,7 +288,7 @@ export function consultPlan(a: Assessment): ConsultPlan {
       : d.includes('hearingLoss') ? 'consult.rx.cause.centralHearing' : 'consult.rx.cause.central';
   items.push({ titleKey: 'consult.rx.cause.title', bodyKey: causeBody });
   // 3. Hearing first when hearing is down (hearing aids are the guideline treatment, before any sound therapy).
-  const hearingItem: RxItem = { titleKey: 'consult.rx.hearing.title', bodyKey: a.history?.hearingAidUser ? 'consult.rx.hearing.aid' : 'consult.rx.hearing.body', action: 'hearing', minutes: 10 };
+  const hearingItem: RxItem = { titleKey: d.includes('hearingLoss') && !a.history?.hearingAidUser ? 'consult.rx.hearing.titleAid' : 'consult.rx.hearing.title', bodyKey: a.history?.hearingAidUser ? 'consult.rx.hearing.aid' : 'consult.rx.hearing.body', action: 'hearing', minutes: 10 };
   const oneSided = a.history?.side === 'left' || a.history?.side === 'right';
   const needsHearing = !earDisease && !HEARING_IN_CAUSE.includes(causeId) && (d.includes('hearingLoss') || oneSided || a.history?.onset !== 'lt3m');
   if (needsHearing && d.includes('hearingLoss')) items.push(hearingItem);

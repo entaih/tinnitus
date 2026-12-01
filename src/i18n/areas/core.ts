@@ -291,7 +291,7 @@ export const coreStrings = {
     'prog.completed': 'Tamamlananlar ({n})',
     'prog.missed.title': 'Bir süre ara vermişsiniz',
     'prog.missed.body': 'Kaldığınız yerden devam edebilirsiniz; hiçbir şey kaybolmadı.',
-    'prog.missed.action': 'Bugüne git',
+    'prog.missed.action': 'Bugünün seansına git',
     'prog.regenerate': 'Programı yeniden oluştur',
     'prog.adapt.title': 'Gidişat değerlendirmesi',
     'prog.adapt.body': 'Son çınlama etki puanı (THI) ölçümleriniz ve uyumunuz dikkate alınarak hazırlanan öneriler.',

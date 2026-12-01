@@ -3,6 +3,7 @@ export const psychoStrings = {
   tr: {
     // shared
     'psy.capped': 'Güvenliğiniz için ses düzeyi sınırlandırıldı.',
+    'psy.audiogramFirst': 'Önce hekim ve işitme testi: bu durumda kulaklıkla test önerilmez.',
     'psy.heard': 'Duydum',
     'psy.listen': 'Dinle',
     'psy.listenAgain': 'Tekrar dinle',
@@ -92,7 +93,7 @@ export const psychoStrings = {
 
     // pitch match
     'psy.pitch.title': 'Frekans testi',
-    'psy.pitch.intro.body': 'Çınlamanızın tizliğini (perdesini) tahmin etmek için iki ses dinleyip hangisinin daha çok benzediğini seçeceksiniz. Üç tur yapılır; yaklaşık 3 dakika sürer.',
+    'psy.pitch.intro.body': 'Çınlamanızın tizliğini (perdesini) tahmin etmek için iki ses dinleyip hangisinin daha çok benzediğini seçeceksiniz. Üç tur yapılır; yaklaşık 4 dakika sürer.',
     'psy.pitch.intro.nbn': 'Sesler dar bantlı gürültüdür; saf ton yerine bu tür seslerle eşleme daha güvenilirdir.',
     'psy.pitch.side.title': 'Çınlamanızı nerede duyuyorsunuz?',
     'psy.pitch.side.left': 'Sol kulak',
@@ -335,6 +336,7 @@ export const psychoStrings = {
 
   en: {
     'psy.capped': 'For your safety the sound level has been limited.',
+    'psy.audiogramFirst': 'Doctor and hearing test first: a headphone test is not advised in this situation.',
     'psy.heard': 'I heard it',
     'psy.listen': 'Listen',
     'psy.listenAgain': 'Listen again',

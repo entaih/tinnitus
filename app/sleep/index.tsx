@@ -40,7 +40,7 @@ function SleepHub() {
         <Text variant="bodySmall" tone="secondary">{t('sleep.subtitle')}</Text>
 
         {/* Round 3 (patients): at night one big button — the sleep sound; everything else below it. */}
-        <Button title={t('sleep.cta.sound', { n: NIGHT_SLEEP_TIMER_MINUTES })} icon={<Moon size={20} color={colors.onPrimary} />} onPress={() => router.push({ pathname: '/sound/player', params: { preset: 'sleep' } })} />
+        <Button title={t('sleep.cta.sound', { n: nightNow ? NIGHT_SLEEP_TIMER_MINUTES : 90 })} icon={<Moon size={20} color={colors.onPrimary} />} onPress={() => router.push({ pathname: '/sound/player', params: { preset: 'sleep' } })} />
         <Button variant="secondary" title={t('sleep.cta.allNight')} onPress={() => router.push({ pathname: '/sound/player', params: { preset: 'sleep', timer: 'none' } })} />
         <Text variant="bodySmall" tone="secondary" center>{t('sleep.card.soundDesc')}</Text>
         <Card onPress={() => router.push('/exercise/breathing')} title={t('sleep.card.breath')} right={<Wind size={24} color={colors.primary} />} accessibilityLabel={t('sleep.card.breath')}>

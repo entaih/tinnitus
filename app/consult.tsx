@@ -89,7 +89,7 @@ export default function ConsultScreen() {
     const a = mergedLatest(st.assessments);
     if (!a || !plan) return;
     const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true, soundPreset: programSoundOf(plan),
-      ...(plan.sound.preset === 'hyperacusis' && st.program && st.program.arm !== 'hyperacusisFirst' ? { hyperStartWeek: programPosition(st.program).week } : {}) };
+      ...(plan.sound.preset === 'hyperacusis' && st.program && !st.program.weeks.some((w) => w.days.some((d) => d.tasks.some((x) => x.id === 'hyper.exposure'))) ? { hyperStartWeek: programPosition(st.program).week } : st.programPrefs?.hyperStartWeek ? { hyperStartWeek: st.programPrefs.hyperStartWeek } : {}) };
     const hadProgram = !!st.program;
     const p = st.program ? regenerateProgram(st.program, buildProfile(a), prefs, { dose: st.program.dose ?? 'full', keepToday: true }) : generateProgram(buildProfile(a), prefs);
     st.setProgramPrefs(prefs);

@@ -220,7 +220,7 @@ export function buildProfile(a: Assessment): Profile {
   if (p != null && p >= 70) add('rec.ciCandidacy', 'rct', 'adams2026', 1);
   if ((thi && thi.total >= 18) || (quickNoThi && a.quick!.severity >= 2)) add('rec.cbt', 'guideline', 'fuller2020', highDistress ? 1 : 2);
   if (highDistress) add('rec.clinicianCbt', 'guideline', 'nice2020', 1);
-  const riPos = ps ? (ps.riPositive ?? (ps.riCategory === 'complete')) : undefined;
+  const riPos = ps ? (ps.riPositive ?? (ps.riCategory === 'complete' ? true : undefined)) : undefined;
   if (riPos === true) add('rec.soundFirst', 'expert', 'sendesen2024', 2);
   if (riPos === false) add('rec.cbtFirst', 'expert', 'sendesen2024', 2);
   if (!ps && (thi || a.quick)) add('rec.soundTherapy', 'guideline', 'sereda2018', 3);

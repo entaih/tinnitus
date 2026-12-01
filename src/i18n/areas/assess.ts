@@ -2,7 +2,7 @@
 export const assessStrings = {
   tr: {
     'simple.program.running': 'Programınız sürüyor',
-    'simple.goToday': 'Bugünün adımına git',
+    'simple.goToday': 'Bugünün seansına git',
     'simple.doctor.say': 'Doktora söyleyin:',
     'simple.ack.inline': 'Programa başlayabilirsiniz; doktor randevunuzu da almayı unutmayın.',
     'simple.progress': 'Adım {n} / {total}',

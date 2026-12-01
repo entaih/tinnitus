@@ -113,7 +113,9 @@ test('results card: first line per scale family (short screen or full form), pit
   assert.deepEqual(keys(all), ['consequence.thi.length12', 'consequence.sci02.pos', 'consequence.ths.neg', 'consequence.rasst.pos', 'consequence.phq.screenedOut', 'consequence.gad.screenedOut', 'consequence.pitch', 'consequence.ri.pos']);
   assert.equal(profileConsequences(a).length, 5);
   assert.equal(profileConsequences(null).length, 0);
-  assert.deepEqual(keys(psychoConsequences(base({ psycho: { date: 'x', riCategory: 'none' } }))), ['consequence.ri.neg']);
+  // Round 9 (audiologist): a category without riPositive is a capped, inconclusive test — no line; an explicit negative is.
+  assert.deepEqual(keys(psychoConsequences(base({ psycho: { date: 'x', riCategory: 'none' } }))), []);
+  assert.deepEqual(keys(psychoConsequences(base({ psycho: { date: 'x', riCategory: 'none', riPositive: false } }))), ['consequence.ri.neg']);
   assert.match(consequenceText(t, all[6]), /6100 Hz/);
 });
 

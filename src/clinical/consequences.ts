@@ -118,7 +118,7 @@ export function psychoConsequences(a: Assessment | null): Consequence[] {
   const out: Consequence[] = [];
   if (!ps) return out;
   if (ps.pitchHz != null) out.push({ key: 'consequence.pitch', tone: 'info', params: { hz: Math.round(ps.pitchHz) } });
-  const ri = ps.riPositive ?? (ps.riCategory ? ps.riCategory === 'complete' : undefined);
+  const ri = ps.riPositive ?? (ps.riCategory === 'complete' ? true : undefined);
   if (ri === true) out.push({ key: 'consequence.ri.pos', tone: 'info' });
   if (ri === false) out.push({ key: 'consequence.ri.neg', tone: 'info' });
   return out;

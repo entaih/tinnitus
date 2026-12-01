@@ -51,7 +51,7 @@ export function assessmentPrefs(a: Assessment | null | undefined): Pick<ProgramP
   const has = (id: string) => !!a?.questionnaires.some((q) => q.id === id);
   return {
     pitchHz: ps?.pitchHz,
-    riPositive: ps ? (ps.riPositive ?? (ps.riCategory ? ps.riCategory === 'complete' : undefined)) : undefined,
+    riPositive: ps ? (ps.riPositive ?? (ps.riCategory === 'complete' ? true : undefined)) : undefined,
     riNotApplicable: !!ps?.mmlNotMaskable,
     hearingDone: !!a?.hearing, causesDone: !!a?.causeAnswers, examDone: !!a?.exam, sciDone: has('SCI'), hqDone: has('HQ'),
   };
@@ -347,6 +347,8 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
         if (day === 1) extras.push(task('somatic.posture'));
       }
       if (hearing && w === 1 && day === 2) extras.push(task('hearing.referral'));
+      // Round 9 (audiologist): week-4 check that the hearing-aid evaluation happened.
+      if (hearing && w === 4 && day === 2) extras.push(task('hearing.followUp'));
       if (hearing && w === 5 && day === 6) extras.push(moduleTask('cbt.hearingTactics'));
       // Saturday reading; the light dose skips it on a measurement Saturday (weeks 8/12: anxiety + sleep) to stay ≤ 8 min.
       if (day === 6 && w <= edu.length && !(light && measurements.length)) extras.push(task(edu[w - 1]));
@@ -419,7 +421,7 @@ export function regenerateProgram(prev: Program, profile: Profile, prefs: Progra
   const pos = programPosition(prev, opts.now ?? new Date());
   const now = new Date().toISOString();
   // Round 7 (audiologist): in maintenance only the sound task is swapped inside the existing blocks (structure kept).
-  if (opts.keepToday && prev.phase === 'maintenance') {
+  if (opts.keepToday && prev.phase === 'maintenance' && !profile.drivers.includes('hyperacusis')) {
     const to = notchHz ? 'sound.notched' : 'sound.enrichment';
     const swapSound = (x: ProgramTask): ProgramTask => (x.id === 'sound.notched' || x.id === 'sound.enrichment' ? { ...x, id: to, titleKey: `unit.${to}`, route: to === 'sound.notched' ? '/sound/player?preset=notched' : '/sound/player?preset=enrichment' } : x);
     const swapped = prev.weeks.map((w, i) => (i < pos.week - 1 ? w : { ...w, days: w.days.map((d) => (i === pos.week - 1 && d.day <= pos.day ? d : { ...d, tasks: d.tasks.map(swapSound) })) }));

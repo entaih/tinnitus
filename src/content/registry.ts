@@ -107,6 +107,7 @@ export const UNITS: Record<string, Unit> = Object.fromEntries([
   u('assess.hyperFull', 'assessment', 3, '/assess/questionnaire/HQ', 'core', 'khalfa2002', 'expert'),
   u('review.weekly', 'review', 1, '/week-review', 'core', 'beukes2018', 'expert'),
   u('hearing.referral', 'education', 3, '/education/hearing-aids', 'hearing', 'tunkel2014', 'guideline'),
+  u('hearing.followUp', 'education', 2, '/education/hearing-aids', 'hearing', 'tunkel2014', 'guideline'),
 ].map((x) => [x.id, x]));
 
 export const unit = (id: string): Unit => {

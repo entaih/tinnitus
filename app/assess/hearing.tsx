@@ -8,9 +8,10 @@ import { Ear, Headphones } from 'lucide-react-native';
 import { Banner, Button, Card, Chip, Disclaimer, EvidenceChip, OptionCard, Screen, Text, useCitation } from '@/components';
 import { AudiogramChart, ThresholdTable, type AudiogramPoint } from '@/components/psycho';
 import { useTheme } from '@/theme';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
-import { useClinical } from '@/store/clinical';
+import { useClinical, mergedLatest } from '@/store/clinical';
 import { useAssessmentId } from '@/hooks/useProfile';
 import { SCREEN_HL_UNCERTAINTY_DB, hearingAsymmetry, noiseNotch, pta4, toHlEstimate } from '@/clinical/engine';
 import type { Assessment, HearingScreenResult } from '@/clinical/types';
@@ -199,6 +200,7 @@ export default function HearingScreen() {
   return (
     <Screen scroll={phase !== 'testing'}>
       <Stack.Screen options={{ title: t('psy.hear.title') }} />
+      {headphoneTestsAllowed(mergedLatest(useClinical.getState().assessments)) ? null : <Banner tone="warning" title={t('psy.audiogramFirst')} />}
 
       {phase === 'intro' && (
         <>

@@ -8,6 +8,7 @@ import { Play, RotateCcw } from 'lucide-react-native';
 import { Banner, Button, Card, Chip, Disclaimer, EvidenceChip, OptionCard, Screen, Text, useCitation } from '@/components';
 import { LogSlider } from '@/components/psycho';
 import { useTheme } from '@/theme';
+import { headphoneTestsAllowed } from '@/clinical/consult';
 import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
 import { mergedLatest, useClinical } from '@/store/clinical';
@@ -260,6 +261,7 @@ export default function PitchScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: t('psy.pitch.title') }} />
+      {headphoneTestsAllowed(mergedLatest(useClinical.getState().assessments)) ? null : <Banner tone="warning" title={t('psy.audiogramFirst')} />}
 
       {phase === 'quick' && (
         <>
