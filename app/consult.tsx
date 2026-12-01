@@ -88,7 +88,8 @@ export default function ConsultScreen() {
     const st = useClinical.getState();
     const a = mergedLatest(st.assessments);
     if (!a || !plan) return;
-    const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true, soundPreset: programSoundOf(plan) };
+    const prefs: ProgramPrefs = { minutesPerDay: 15, style: 'cbt', ...st.programPrefs, ...assessmentPrefs(a), tunedFromStart: true, soundPreset: programSoundOf(plan),
+      ...(plan.sound.preset === 'hyperacusis' && st.program && st.program.arm !== 'hyperacusisFirst' ? { hyperStartWeek: programPosition(st.program).week } : {}) };
     const hadProgram = !!st.program;
     const p = st.program ? regenerateProgram(st.program, buildProfile(a), prefs, { dose: st.program.dose ?? 'full', keepToday: true }) : generateProgram(buildProfile(a), prefs);
     st.setProgramPrefs(prefs);
@@ -160,9 +161,11 @@ export default function ConsultScreen() {
     const locked = needsAck && !ack && !programCurrent;
     return (
       <View style={{ gap: space[2] }}>
+        {needsAck && !programCurrent ? <Text variant="bodySmall" tone="secondary">{t('consult.ack.why')}</Text> : null}
         {needsAck && !programCurrent ? <CheckRow checked={ack} label={t('consult.ack.appointment')} onToggle={() => setAck((v) => !v)} /> : null}
         {plan.sound.needsPitch ? (
           <>
+            {!programCurrent ? <Text variant="bodySmall" tone="secondary">{t('consult.pitch.choice')}</Text> : null}
             <Button title={t('consult.cta.pitch')} disabled={locked} icon={<ArrowRight size={18} color={locked ? colors.textMuted : colors.onPrimary} />} onPress={() => router.push(PITCH_ROUTE)} />
             {!programCurrent ? <Button variant="ghost" title={t('consult.cta.skipPitch')} disabled={locked} onPress={startTreatment} /> : null}
           </>

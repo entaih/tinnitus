@@ -170,8 +170,8 @@ export const soundStrings = {
 
     // --- Mixing point ---
     'mixing.title': 'Ses seviyenizi bulalım',
-    'mixing.intro1': 'Terapi sesiniz çınlamanızı tamamen örtmemeli, onunla karışmaya başlayacak kadar açık olmalı. Bu seviyeyi şimdi birlikte bulalım; 1 dakika sürer.',
-    'mixing.intro2': 'Yumuşak bir ses çok kısık başlayacak. Sesi yavaşça açın; çınlamanızla karışmaya başladığı anda düğmeye basın.',
+    'mixing.intro1': 'Ses kısık başlar. Sesi yavaşça açın; çınlamanızla karışmaya başlayınca "Karışmaya başladı"ya basın.',
+    'mixing.intro2': 'Bu ayar 1 dakika sürer ve bir kez yapılır.',
     'mixing.evidence': 'Ses terapisi en iyi, her gün düzenli dinlendiğinde ve kısa derslerle birlikte yapıldığında işe yarar.',
     'mixing.current': 'Kayıtlı karışma noktanız: % {pct}',
     'mixing.headphones': 'Sessiz bir ortamda, her zamanki dinleme biçiminizle (kulaklık veya hoparlör) yapın.',
@@ -455,8 +455,8 @@ export const soundStrings = {
     'player.a11y.closeSheet': 'Close the layer list',
 
     'mixing.title': 'Let us find your sound level',
-    'mixing.intro1': 'Your therapy sound should not cover your tinnitus completely; it should be just loud enough to start blending with it. Let us find that level now; it takes 1 minute.',
-    'mixing.intro2': 'A soft sound starts very quietly. Turn it up slowly; press the button as soon as it starts to blend with your tinnitus.',
+    'mixing.intro1': 'The sound starts quietly. Turn it up slowly; press "It starts to blend" when it begins to blend with your tinnitus.',
+    'mixing.intro2': 'This takes 1 minute and is done once.',
     'mixing.evidence': 'Sound therapy works best when you listen every day and combine it with the short lessons.',
     'mixing.current': 'Saved mixing point: {pct} %',
     'mixing.headphones': 'Do this in a quiet room, the way you usually listen (headphones or speaker).',

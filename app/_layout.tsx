@@ -2,7 +2,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import React, { useEffect, useState } from 'react';
 import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, Text as RNText, View } from 'react-native';
+import { AppState, Pressable, Text as RNText, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useSettings } from '@/store/settings';
@@ -41,6 +41,10 @@ export default function RootLayout() {
   // Round 7 (ENT): every change of the clinical record re-checks whether reminders must pause or come back.
   const assessmentsForPause = useClinical((s) => s.assessments);
   useEffect(() => { void syncPauseNotifications(); }, [assessmentsForPause]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void syncPauseNotifications(); });
+    return () => sub.remove();
+  }, []);
   // People profiles: load the active person's stores before the first screen renders (a few ms from AsyncStorage).
   const [profilesReady, setProfilesReady] = useState(false);
   useEffect(() => { void bootProfiles().finally(() => setProfilesReady(true)); }, []);

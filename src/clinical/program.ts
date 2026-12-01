@@ -39,6 +39,8 @@ export interface ProgramPrefs {
   soundPreset?: 'notched' | 'enrichment';
   /** Round 7: the tinnitus was not maskable (MML) — the residual-inhibition test does not apply. */
   riNotApplicable?: boolean;
+  /** Round 8 (audiologist): programme week in which graded exposure started (re-plans into hyperacusis start at 60 min). */
+  hyperStartWeek?: number;
 }
 
 export type Dose = 'full' | 'light';
@@ -362,7 +364,7 @@ function buildWeeks(profile: Profile, prefs: ProgramPrefs, dose: Dose): { weeks:
       // 6. Sound: graded pink-noise exposure for hyperacusis (background from day 2; day 1 is the numbered step above),
       //    otherwise enrichment (background, listed last).
       if (hyperActive) {
-        if (!firstDay) background.push(task('hyper.exposure', { minutes: hyperExposureMinutes(w) }));
+        if (!firstDay) background.push(task('hyper.exposure', { minutes: hyperExposureMinutes(Math.max(1, w - (prefs.hyperStartWeek ?? 1) + 1)) }));
       } else if (soundEnrichmentOn) {
         const notchedNow = notchedExperimental && (w >= 3 || !!prefs.tunedFromStart);
         // A positive RI predicts benefit from masking/enrichment, not from notched sound (audiologist, round 1): 120 min only for enrichment.
@@ -419,7 +421,8 @@ export function regenerateProgram(prev: Program, profile: Profile, prefs: Progra
   // Round 7 (audiologist): in maintenance only the sound task is swapped inside the existing blocks (structure kept).
   if (opts.keepToday && prev.phase === 'maintenance') {
     const to = notchHz ? 'sound.notched' : 'sound.enrichment';
-    const swapped = prev.weeks.map((w, i) => (i < pos.week ? w : { ...w, days: w.days.map((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === 'sound.notched' || x.id === 'sound.enrichment' ? { ...x, id: to, titleKey: `unit.${to}`, route: to === 'sound.notched' ? '/sound/player?preset=notched' : '/sound/player?preset=enrichment' } : x)) })) }));
+    const swapSound = (x: ProgramTask): ProgramTask => (x.id === 'sound.notched' || x.id === 'sound.enrichment' ? { ...x, id: to, titleKey: `unit.${to}`, route: to === 'sound.notched' ? '/sound/player?preset=notched' : '/sound/player?preset=enrichment' } : x);
+    const swapped = prev.weeks.map((w, i) => (i < pos.week - 1 ? w : { ...w, days: w.days.map((d) => (i === pos.week - 1 && d.day <= pos.day ? d : { ...d, tasks: d.tasks.map(swapSound) })) }));
     return { ...prev, weeks: swapped, notchHz, prescribedAt: now };
   }
   // Round 7 (audiologist): past weeks AND the days of this week up to today stay as they were (their keys and progress);
@@ -551,7 +554,7 @@ export function buildMaintenanceWeeks(profile: Profile, prefs: ProgramPrefs, n =
       if (!thiDay && !(light && core)) tasks.push(task(pool[((mIdx - 1) * 7 + day - 1) % pool.length]));
       if (day === 7) tasks.push(task('review.weekly'));
       if (hyper) tasks.push(task('hyper.exposure', { minutes: MAINTENANCE_SOUND_MINUTES }));
-      else if (soundOn) tasks.push(task('sound.enrichment', { minutes: MAINTENANCE_SOUND_MINUTES }));
+      else if (soundOn) tasks.push(task(prefs.soundPreset === 'notched' && prefs.pitchHz ? 'sound.notched' : 'sound.enrichment', { minutes: MAINTENANCE_SOUND_MINUTES }));
       days.push({ day, tasks });
     }
     weeks.push({

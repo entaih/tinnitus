@@ -182,3 +182,17 @@ test('C15 ENT r7: a recent loud event → ENT + audiology 2 weeks, no headphone 
   assert.equal(plan.sound.needsPitch, false);
   assert.notEqual(plan.sound.preset, 'notched');
 });
+
+test('C16 ENT r8: loud event + hearing drop in both ears → possible sudden loss (24 h, blocked); emergency headline; ear infection blocks the report', () => {
+  const now = new Date().toISOString();
+  const fresh = (x: Assessment) => ({ ...x, quick: { ...x.quick!, date: now } });
+  const a = fresh(asAssessment({ ...base, onset: ['lt1m'], ear: ['noise', 'hearingBoth'] }));
+  assert.ok(computeTriage(a).reasons.includes('triage.possibleSSNHL'));
+  assert.ok(consultPlan(a).blocked);
+  assert.equal(consultPlan(asAssessment({ safety: ['neuro'] })).layKey, 'consult.lay.emergency');
+  const inf = asAssessment({ ...base, safety: ['earInfection'] });
+  const infNow = { ...fresh(inf), redFlags: { ...inf.redFlags!, earInfectionAt: now } };
+  const plan = consultPlan(infNow);
+  assert.ok(plan.blocked);
+  assert.ok(plan.items.some((i) => i.bodyKey === 'consult.rx.cause.earInfection'));
+});

@@ -168,7 +168,8 @@ export default function ResidualInhibitionScreen() {
   const save = () => {
     if (!result || saved) return;
     savePsycho(assessmentId, {
-      riPositive: result.positive,
+      // Round 8 (audiologist): a masker held below MML+10 by the safety limit cannot prove a negative RI.
+      ...(level.capped && !result.positive ? {} : { riPositive: result.positive }),
       riDepth: Math.round(result.depth * 100) / 100,
       riCategory: result.category,
       residualInhibitionSec: Math.round(result.durationSec),

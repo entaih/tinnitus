@@ -90,7 +90,7 @@ export const coreStrings = {
     'home.sleep.short': 'Gece desteği',
     // --- Onboarding ---
     'onb.title': 'Tinnitus Doktorunuz cebinizde',
-    'onb.subtitle': 'İki dakikalık görüşme: olası nedeni ve size özel tedaviyi hemen söyler.',
+    'onb.subtitle': 'Kısa bir görüşme (yaklaşık 4 dk): olası nedeni ve size özel planı söyler.',
     'onb.value.does': 'Ne yapar',
     'onb.value.doesSub': 'Çınlamanızı ölçer, olası nedeni kademeler, size uygun 6–12 haftalık programı kurar.',
     'onb.value.doesNot': 'Ne yapmaz',
@@ -598,7 +598,7 @@ export const coreStrings = {
     'home.quickSound.tuned': 'Tuned to your tinnitus (≈{hz} Hz)',
     'home.sleep.short': 'Night support',
     'onb.title': 'Your tinnitus doctor in your pocket',
-    'onb.subtitle': 'A two-minute consultation that tells you the likely cause and your personal treatment right away.',
+    'onb.subtitle': 'A short consultation (about 4 min) that tells you the likely cause and your personal plan.',
     'onb.value.does': 'What it does',
     'onb.value.doesSub': 'Measures your tinnitus, grades the likely cause and builds a 6–12-week programme that fits you.',
     'onb.value.doesNot': 'What it does not do',

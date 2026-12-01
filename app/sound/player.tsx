@@ -143,7 +143,8 @@ function PlayerScreen({ sleepMode, onSleepMode }: { sleepMode: boolean; onSleepM
     if (prevMin > 0 && !trial) logSession({ type: 'sound', minutes: prevMin, detail: JSON.stringify({ preset: eng.presetId ?? 'custom', taskKey: prevKey ?? undefined }) });
     completeSoundTaskIfReached(prevKey);
     mixer.setTask(taskKey ?? null);
-    return mixer.load(resolved.layers, Math.min(resolved.volume, maxVolume), timer, resolved.titleKey, resolved.presetId ?? null)
+    const loadCap = params.timer === 'none' ? Math.min(maxVolume, 0.3) : maxVolume;
+    return mixer.load(resolved.layers, Math.min(resolved.volume, loadCap), timer, resolved.titleKey, resolved.presetId ?? null)
       .then(() => true)
       .catch((e) => { console.warn('player load failed', e); return false; })
       .finally(() => setLoading(false));

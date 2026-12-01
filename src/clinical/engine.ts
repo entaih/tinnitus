@@ -114,7 +114,7 @@ export function computeTriage(a: Assessment): TriageResult {
   // Round 7 (ENT): a loud event within the last month (acoustic trauma) — audiogram first.
   if (a.causeAnswers?.loudEventOnset && quickRecent(a)) push('triage.acousticTrauma');
   // Round 1 (ENT): a new (< 1 month) one-sided tinnitus with fullness or a hearing drop may be an unnoticed sudden hearing loss.
-  if (!rf?.suddenHearingLoss && quickRecent(a) && (h?.side === 'left' || h?.side === 'right') && (h?.earFullness || h?.hearingDifficulty)) push('triage.possibleSSNHL');
+  if (!rf?.suddenHearingLoss && quickRecent(a) && (h?.side === 'left' || h?.side === 'right' || a.causeAnswers?.loudEventOnset) && (h?.earFullness || h?.hearingDifficulty)) push('triage.possibleSSNHL');
   if (rf?.rapidWorsening) push('triage.rapidWorsening');
   if ((thi && thi.total >= 58) || (phq && phq.total >= 20) || (gad && gad.total >= 15)) push('triage.severeDistress');
   else if (!thi && a.quick?.severity === 4) push('triage.severeDistressQuick');
